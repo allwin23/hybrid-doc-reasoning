@@ -209,8 +209,15 @@ def _try_llm_synthesis(
             )
             resp.raise_for_status()
             data = resp.json()
-            text = data["choices"][0]["message"]["content"].strip()
-            total_tokens = int(data.get("usage", {}).get("total_tokens") or (_estimate_tokens(prompt) + _estimate_tokens(text)))
+            choices = data.get("choices") or []
+            if not choices:
+                return None
+            msg = choices[0].get("message") or {}
+            text = (msg.get("content") or "").strip()
+            if not text:
+                return None
+            usage = data.get("usage") or {}
+            total_tokens = int(usage.get("total_tokens") or (_estimate_tokens(prompt) + _estimate_tokens(text)))
             return text, total_tokens
     except Exception as exc:
         logger.debug("LLM synthesis fallback to deterministic grounding: %s", exc)
