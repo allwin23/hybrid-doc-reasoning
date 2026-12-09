@@ -1,0 +1,68 @@
+{% extends "retrieval_web/base.html" %}
+{% block title %}Query Trace #{{ trace.id }} — Hybrid Document Reasoning{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="eval-header">
+    <h2>Query Trace #{{ trace.id }} (<code>{{ trace.query_intent }}</code>)</h2>
+    <span class="pill">Grounding: {{ trace.grounding_score|floatformat:2 }} · {{ trace.total_ms|floatformat:2 }} ms</span>
+  </div>
+  <p><strong>Query:</strong> {{ trace.query_text }}</p>
+  <p class="muted">Collection: <code>{{ trace.collection }}</code> · Requested Strategy: <code>{{ trace.strategy_requested }}</code> · Abstained: <code>{{ trace.abstained }}</code> · Est. Tokens: {{ trace.estimated_tokens }}</p>
+</section>
+
+<section class="grid-two">
+  <article class="card">
+    <h2>Synthesized Answer</h2>
+    <div class="answer-box">{{ trace.answer_text }}</div>
+    <h3>Citations ({{ trace.citations_json|length }})</h3>
+    <div class="stack">
+      {% for cit in trace.citations_json %}
+      <div class="cite-card">
+        <div class="cite-meta">[{{ cit.citation_id }}] {{ cit.doc_id }} p.{{ cit.page_number }} ({{ cit.strategy }})</div>
+        <div>{{ cit.section_breadcrumb }}</div>
+        <div class="muted">{{ cit.excerpt }}</div>
+      </div>
+      {% empty %}
+      <div class="muted">No citations (query abstained).</div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="card">
+    <h2>Citation Verification Audit</h2>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Verified</th><th>Bounds</th><th>Region</th><th>Overlap</th></tr>
+      </thead>
+      <tbody>
+        {% for item in trace.verification_json.items %}
+        <tr>
+          <td><code>{{ item.citation_id }}</code></td>
+          <td><code>{{ item.verified }}</code></td>
+          <td>{{ item.page_in_bounds }}</td>
+          <td>{{ item.region_valid }}</td>
+          <td>{{ item.excerpt_overlap|floatformat:2 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="muted">No verification items.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h3>Routing Weights</h3>
+    <ul class="path-list">
+      {% for k, v in trace.weights_json.items %}
+      <li><code>{{ k }}</code>: {{ v }}</li>
+      {% endfor %}
+    </ul>
+
+    <h3>Latency Waterfall (ms)</h3>
+    <ul class="path-list">
+      {% for stage, ms in trace.latency_json.items %}
+      <li><code>{{ stage }}</code>: {{ ms }} ms</li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+{% endblock %}
