@@ -152,6 +152,29 @@ class LatencyBreakdown(BaseModel):
     total_ms: float = 0.0
 
 
+class CitationVerificationItem(BaseModel):
+    """Per-citation verification diagnostics."""
+
+    citation_id: str
+    doc_id: str
+    page_number: int
+    verified: bool
+    page_in_bounds: bool
+    excerpt_overlap: float
+    region_valid: bool
+    reason: str
+
+
+class VerificationSummary(BaseModel):
+    """Aggregate grounding verification report for a QueryResponse."""
+
+    total_citations: int
+    verified_citations: int
+    dangling_markers: list[str] = Field(default_factory=list)
+    grounding_score: float = 0.0
+    items: list[CitationVerificationItem] = Field(default_factory=list)
+
+
 class QueryResponse(BaseModel):
     """Full structured output for `/query` and CLI evaluation."""
 
@@ -165,5 +188,7 @@ class QueryResponse(BaseModel):
     graph_paths: list[list[str]] = Field(default_factory=list)
     hippo_paths: list[list[str]] = Field(default_factory=list)
     visual_hits: list[dict[str, Any]] = Field(default_factory=list)
+    verification: VerificationSummary | None = None
+    abstained: bool = False
     latency: LatencyBreakdown
     estimated_tokens: int = 0

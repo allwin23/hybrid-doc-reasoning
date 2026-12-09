@@ -16,6 +16,7 @@ from retrieval_engine.adapters import (
     TreeRetrieverAdapter,
     VisualRetrieverAdapter,
 )
+from retrieval_engine.adapters.base import tokenize
 from retrieval_engine.config import Settings
 from retrieval_engine.fusion import build_citations, fuse_evidence, synthesize_answer
 from retrieval_engine.ingest import ingest_file
@@ -27,6 +28,7 @@ from retrieval_engine.models import (
     StrategyName,
 )
 from retrieval_engine.router import QueryRouter
+from retrieval_engine.verifier import verify_citations
 
 
 class HybridRetrievalEngine:
@@ -158,15 +160,38 @@ class HybridRetrievalEngine:
         fusion_ms = (time.perf_counter() - tf) * 1000.0
 
         ts = time.perf_counter()
-        citations = build_citations(fused, max_citations=top_k)
-        answer, est_tokens = synthesize_answer(
-            query=query_text,
-            citations=citations,
-            retrieval_mode=self.settings.retrieval_mode,
-            openai_api_key=self.settings.openai_api_key,
-            openai_base_url=self.settings.openai_base_url,
-            openai_model=self.settings.openai_model,
-        )
+        # Abstention guard: if no meaningful lexical/entity match exists in any top evidence, abstain cleanly
+        q_toks = set(tokenize(query_text))
+        abstained = False
+        if not fused:
+            abstained = True
+        elif q_toks:
+            top_text_toks: set[str] = set()
+            for item in fused[:3]:
+                top_text_toks.update(tokenize(item.snippet))
+            max_raw = max(item.raw_score for item in fused[:3])
+            if not (q_toks & top_text_toks) and max_raw < 0.12:
+                abstained = True
+
+        if abstained:
+            citations = []
+            answer = (
+                "Insufficient grounded evidence in the indexed corpus to answer this query reliably "
+                "(abstained to prevent ungrounded claims)."
+            )
+            est_tokens = len(query_text.split()) + len(answer.split())
+            verification = verify_citations(answer, citations, self.documents)
+        else:
+            citations = build_citations(fused, max_citations=top_k)
+            answer, est_tokens = synthesize_answer(
+                query=query_text,
+                citations=citations,
+                retrieval_mode=self.settings.retrieval_mode,
+                openai_api_key=self.settings.openai_api_key,
+                openai_base_url=self.settings.openai_base_url,
+                openai_model=self.settings.openai_model,
+            )
+            verification = verify_citations(answer, citations, self.documents)
         synthesis_ms = (time.perf_counter() - ts) * 1000.0
         total_ms = (time.perf_counter() - t_start) * 1000.0
 
@@ -212,6 +237,8 @@ class HybridRetrievalEngine:
             graph_paths=graph_paths,
             hippo_paths=hippo_paths,
             visual_hits=visual_hits,
+            verification=verification,
+            abstained=abstained,
             latency=LatencyBreakdown(
                 routing_ms=round(routing_ms, 3),
                 tree_ms=round(tree_ms, 3),
