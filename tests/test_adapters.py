@@ -2,8 +2,13 @@
 
 from pathlib import Path
 
+from retrieval_engine.adapters.graph_adapter import extract_graph_from_text
+from retrieval_engine.adapters.hippo_adapter import HippoRAGRetrieverAdapter
+from retrieval_engine.adapters.tree_adapter import build_markdown_tree
+from retrieval_engine.adapters.visual_adapter import format_region_snippet
 from retrieval_engine.config import Settings
 from retrieval_engine.engine import HybridRetrievalEngine
+from retrieval_engine.models import DocumentRecord, PageContent, VisualRegion
 
 
 def _build_fixture_engine(tmp_path: Path) -> HybridRetrievalEngine:
@@ -67,3 +72,49 @@ def test_hippo_adapter_ranks_associative_passages_via_ppr(tmp_path: Path) -> Non
     combined = " ".join(h.snippet for h in hits)
     assert "Redis-Cluster-EU" in combined
     assert "Core-Data-Platform-Team" in combined
+
+
+def test_graph_extracts_backticked_and_markdown_linked_entities() -> None:
+    text = "The [`Ingress-Proxy-EU`](https://example.com) routes to `Session-Store-EU` during burst load."
+    ents, edges = extract_graph_from_text("d1", 1, "s1", "Root", text)
+    names = {e.name for e in ents}
+    assert "Ingress-Proxy-EU" in names
+    assert "Session-Store-EU" in names
+    assert any(e.relation == "ROUTES_TO" for e in edges)
+
+
+def test_tree_and_visual_handle_skipped_heading_levels_and_ragged_tables() -> None:
+    tree = build_markdown_tree("doc", [(1, "# Root\nIntro\n#### Deep Leaf\nDetail\n## Sibling\nMore")])
+    assert len(tree) == 1
+    assert len(tree[0].children) == 2
+    assert tree[0].children[0].breadcrumb == "Root > Deep Leaf"
+    assert tree[0].children[1].breadcrumb == "Root > Sibling"
+
+    ragged = VisualRegion(
+        region_id="r1",
+        doc_id="doc",
+        page_number=1,
+        region_type="table",
+        title="Ragged Table",
+        headers=["ColA", "ColB"],
+        rows=[["OnlyOneCell"], ["A", "B", "Extra"]],
+    )
+    rendered = format_region_snippet(ragged)
+    assert "OnlyOneCell" in rendered
+    assert "A | B | Extra" in rendered
+
+
+def test_hippo_adapter_handles_single_passage_zero_edge_corpus() -> None:
+    doc = DocumentRecord(
+        doc_id="solo",
+        title="Solo Doc",
+        source_path="solo.md",
+        doc_type="markdown",
+        page_count=1,
+        pages=[PageContent(page_number=1, raw_text="Solo-Engine processes requests cleanly.")],
+    )
+    adapter = HippoRAGRetrieverAdapter()
+    adapter.index([doc])
+    hits = adapter.retrieve("How does Solo-Engine process requests?", top_k=3)
+    assert len(hits) == 1
+    assert hits[0].doc_id == "solo"
