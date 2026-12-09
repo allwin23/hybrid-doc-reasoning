@@ -46,6 +46,9 @@ _RELATION_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 ]
 
 
+_MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+
+
 def extract_graph_from_text(
     doc_id: str,
     page_number: int,
@@ -57,7 +60,8 @@ def extract_graph_from_text(
     entities_by_name: dict[str, GraphEntity] = {}
     edges: list[GraphEdge] = []
 
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
+    normalized_text = _MD_LINK_RE.sub(r"\1", text).replace("`", "")
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", normalized_text) if s.strip()]
     for sent in sentences:
         # Strip leading sentence-starter noise word so e.g. "Because Auth-Token-Service" -> "Auth-Token-Service"
         cleaned_sent = sent
