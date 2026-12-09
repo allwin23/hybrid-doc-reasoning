@@ -136,6 +136,12 @@ def test_django_views_and_rest_api_end_to_end(client) -> None:
     img_resp = client.get("/pages/q3_operations_report_p2.png")
     assert img_resp.status_code == 200
 
+    # Reindex uploaded document and verify SHA256
+    re_resp = client.post("/api/documents/smoke_notes/reindex")
+    assert re_resp.status_code == 200
+    assert len(re_resp.json()["content_sha256"]) == 64
+    assert client.post("/api/documents/nonexistent_doc/reindex").status_code == 404
+
     # Delete uploaded document and verify cleanup
     del_resp = client.delete("/api/documents/smoke_notes")
     assert del_resp.status_code == 200

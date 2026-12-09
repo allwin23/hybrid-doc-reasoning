@@ -20,6 +20,7 @@ urlpatterns = [
     path("api/schema", views.schema_api, name="api_schema"),
     path("api/documents", views.documents_api, name="api_documents"),
     path("api/documents/<str:doc_id>", views.document_detail_api, name="api_document_detail"),
+    path("api/documents/<str:doc_id>/reindex", views.document_reindex_api, name="api_document_reindex"),
     path("api/ingest", views.ingest_api, name="api_ingest"),
     path("api/ingest/upload", views.ingest_upload_api, name="api_ingest_upload"),
     path("api/jobs", views.jobs_api, name="api_jobs"),

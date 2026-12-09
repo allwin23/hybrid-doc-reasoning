@@ -23,6 +23,7 @@ from retrieval_web.services import (
     get_engine,
     get_graph_subgraph,
     ingest_and_sync,
+    reindex_document_and_sync,
     run_and_record_benchmark,
 )
 
@@ -276,6 +277,26 @@ def document_detail_api(request: HttpRequest, doc_id: str) -> JsonResponse:
                 doc.visual_regions.values("region_id", "page_number", "region_type", "title", "bbox_json")
             ),
             "edges": list(doc.edges.values("source", "relation", "target", "weight", "page_number")[:50]),
+        }
+    )
+
+
+@csrf_exempt
+@require_POST
+def document_reindex_api(request: HttpRequest, doc_id: str) -> JsonResponse:
+    get_engine()
+    try:
+        doc = reindex_document_and_sync(doc_id)
+    except FileNotFoundError as exc:
+        return JsonResponse({"error": str(exc)}, status=404)
+    if doc is None:
+        return JsonResponse({"error": f"Document `{doc_id}` not found."}, status=404)
+    return JsonResponse(
+        {
+            "reindexed": doc.doc_id,
+            "content_sha256": doc.content_sha256,
+            "pages": doc.page_count,
+            "stats": get_engine().stats(),
         }
     )
 

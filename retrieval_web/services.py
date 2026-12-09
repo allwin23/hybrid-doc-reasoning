@@ -72,6 +72,7 @@ def sync_documents_to_db(docs: list[DocumentRecord]) -> int:
                 "source_path": doc.source_path,
                 "doc_type": doc.doc_type,
                 "collection": doc.collection or "default",
+                "content_sha256": doc.content_sha256,
                 "page_count": doc.page_count,
                 "tree_node_count": sum(1 for _ in iter_tree_nodes(doc.tree)),
                 "visual_region_count": len(doc.visual_regions),
@@ -229,6 +230,20 @@ def enqueue_async_ingest(paths: list[str | Path], collection: str = "default") -
 
     threading.Thread(target=_worker, daemon=True).start()
     return job
+
+
+def reindex_document_and_sync(doc_id: str) -> DocumentRecord | None:
+    """Force re-ingestion of a document from its source_path and sync ORM."""
+    engine = get_engine()
+    existing = engine.documents.get(doc_id)
+    if existing is None:
+        return None
+    src = Path(existing.source_path)
+    if not src.exists():
+        raise FileNotFoundError(f"Source file no longer exists on disk: {src}")
+    docs = engine.ingest_paths([src], persist=True, collection=existing.collection, force=True)
+    sync_documents_to_db(docs)
+    return docs[0] if docs else None
 
 
 def delete_document_and_sync(doc_id: str) -> bool:
