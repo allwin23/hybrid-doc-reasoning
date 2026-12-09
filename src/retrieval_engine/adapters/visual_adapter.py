@@ -146,7 +146,8 @@ class VisualRetrieverAdapter(BaseRetrieverAdapter):
                     json={"queries": [query]},
                 )
                 emb_resp.raise_for_status()
-                q_emb = emb_resp.json().get("embeddings", [[]])[0]
+                embs = emb_resp.json().get("embeddings") or []
+                q_emb = embs[0] if embs else None
                 if not q_emb:
                     return None
                 qdrant_resp = client.post(
@@ -154,7 +155,8 @@ class VisualRetrieverAdapter(BaseRetrieverAdapter):
                     json={"query": q_emb, "limit": top_k, "with_payload": True},
                 )
                 qdrant_resp.raise_for_status()
-                return qdrant_resp.json().get("result", {}).get("points", [])
+                result_obj = qdrant_resp.json().get("result") or {}
+                return result_obj.get("points") or []
         except Exception as exc:
             logger.debug("Remote ColPali fallback to local MaxSim: %s", exc)
             return None
@@ -167,10 +169,12 @@ class VisualRetrieverAdapter(BaseRetrieverAdapter):
         remote_scores: dict[tuple[str, int], float] = {}
         if remote_points:
             for pt in remote_points:
-                payload = pt.get("payload", {})
-                source = payload.get("source", {})
-                key = (str(source.get("doc_id", "")), int(source.get("page_number", 0)))
-                remote_scores[key] = float(pt.get("score", 0.0))
+                if not isinstance(pt, dict):
+                    continue
+                payload = pt.get("payload") or {}
+                source = payload.get("source") or {}
+                key = (str(source.get("doc_id", "")), int(source.get("page_number", 0) or 0))
+                remote_scores[key] = float(pt.get("score") or 0.0)
 
         q_tokens = tokenize(query)
         if not q_tokens:
