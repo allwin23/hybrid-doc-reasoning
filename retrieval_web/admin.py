@@ -9,6 +9,7 @@ from retrieval_web.models import (
     IngestionJob,
     KnowledgeEdge,
     KnowledgeEntity,
+    QueryFeedback,
     QueryRunLog,
     SectionTreeNode,
     VisualRegionRecord,
@@ -101,6 +102,13 @@ class WorkspaceAPIKeyAdmin(admin.ModelAdmin):
     list_display = ("name", "key_prefix", "collection_scope", "rate_limit_rpm", "is_active", "last_used_at")
     list_filter = ("is_active", "collection_scope")
     search_fields = ("name", "key_prefix")
+
+
+@admin.register(QueryFeedback)
+class QueryFeedbackAdmin(admin.ModelAdmin):
+    list_display = ("trace", "rating", "comment", "created_at")
+    list_filter = ("rating",)
+    search_fields = ("comment",)
 
 
 @admin.register(BenchmarkRun)

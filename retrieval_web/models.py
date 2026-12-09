@@ -198,6 +198,21 @@ class WorkspaceAPIKey(models.Model):
         return obj, raw_key
 
 
+class QueryFeedback(models.Model):
+    RATING_CHOICES = [(1, "Helpful"), (-1, "Needs Improvement")]
+
+    trace = models.ForeignKey(QueryRunLog, on_delete=models.CASCADE, related_name="feedbacks")
+    rating = models.SmallIntegerField(choices=RATING_CHOICES)
+    comment = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Trace #{self.trace_id}: {self.rating:+d}"
+
+
 class BenchmarkRun(models.Model):
     top_k = models.PositiveSmallIntegerField(default=5)
     query_count = models.PositiveIntegerField(default=0)
