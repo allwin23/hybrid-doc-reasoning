@@ -10,11 +10,11 @@ import re
 from retrieval_engine.models import RoutingDecision, StrategyName
 
 _STRUCTURAL_RE = re.compile(
-    r"\b(section|subsection|chapter|outline|hierarchy|overview|appendix|scope|phase|step|procedure|policy|heading|under which)\b",
+    r"\b(section|subsection|chapter|outline|hierarchy|overview|appendix|scope|phase|step|procedure|policy|heading|under which|summarize|architecture)\b",
     re.I,
 )
 _MULTI_HOP_RE = re.compile(
-    r"\b(depend|depends|dependency|impact|impacts|affect|trace|chain|own|owns|owner|team|mitigat|caus|between|across|both|connect|downstream|upstream|route|routes)\b",
+    r"\b(depend|depends|dependency|impact|impacts|affect|trace|chain|own|owns|owner|team|mitigat|caus|because|triggered|root cause|between|across|both|connect|downstream|upstream|route|routes)\b",
     re.I,
 )
 _VISUAL_RE = re.compile(

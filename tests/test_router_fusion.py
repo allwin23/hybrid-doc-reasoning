@@ -26,6 +26,11 @@ def test_router_classifies_intents_and_overrides() -> None:
     r_base = router.route("Any query", strategy_override="baseline")
     assert r_base.active_strategies == ["baseline"]
 
+    r_causal = router.route("What triggered the root cause because of Redis saturation?")
+    assert r_causal.query_intent == "multi_hop"
+    r_arch = router.route("Summarize the architecture overview and outline")
+    assert r_arch.query_intent == "structural"
+
 
 def test_fusion_deduplicates_and_preserves_provenance() -> None:
     router = QueryRouter()
