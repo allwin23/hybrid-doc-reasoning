@@ -12,12 +12,13 @@ def test_fastapi_endpoints_end_to_end(tmp_path: Path) -> None:
     app = create_app(settings=Settings.from_env(data_dir=tmp_path / "store"))
     client = TestClient(app)
 
-    # /health
+    # /health & /health/live
     health = client.get("/health")
     assert health.status_code == 200
     health_data = health.json()
     assert health_data["status"] == "ok"
     assert health_data["stats"]["documents"] == 4
+    assert client.get("/health/live").status_code == 200
 
     # / (UI HTML)
     ui_resp = client.get("/")
@@ -58,3 +59,7 @@ def test_fastapi_endpoints_end_to_end(tmp_path: Path) -> None:
     ev_resp = client.get("/eval/summary")
     assert ev_resp.status_code == 200
     assert "overall" in ev_resp.json()
+
+    # DELETE /documents/{doc_id}
+    assert client.delete("/documents/runbook").status_code == 200
+    assert client.delete("/documents/runbook").status_code == 404

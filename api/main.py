@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
@@ -34,12 +34,14 @@ def _repo_root() -> Path:
 class IngestRequest(BaseModel):
     paths: list[str] = Field(default_factory=list)
     use_fixtures: bool = False
+    collection: str = "default"
 
 
 class QueryRequest(BaseModel):
     query: str = Field(..., min_length=1)
     strategy: StrategyName = "auto"
     top_k: int = Field(default=5, ge=1, le=20)
+    collection: str | None = None
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -86,6 +88,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "stats": app.state.engine.stats(),
         }
 
+    @app.get("/health/live")
+    def health_live() -> dict[str, str]:
+        return {"status": "alive", "framework": "fastapi"}
+
+    @app.delete("/documents/{doc_id}")
+    def delete_doc(doc_id: str) -> dict[str, Any]:
+        removed = app.state.engine.delete_document(doc_id, persist=True)
+        if not removed:
+            raise HTTPException(status_code=404, detail=f"Document `{doc_id}` not found.")
+        return {"deleted": doc_id, "stats": app.state.engine.stats()}
+
     @app.post("/ingest")
     def ingest_paths_endpoint(req: IngestRequest) -> dict[str, Any]:
         targets: list[str | Path] = []
@@ -95,7 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not targets:
             raise HTTPException(status_code=400, detail="Provide `paths` or set `use_fixtures=true`.")
         try:
-            docs = app.state.engine.ingest_paths(targets, persist=True)
+            docs = app.state.engine.ingest_paths(targets, persist=True, collection=req.collection)
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -110,7 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.post("/ingest/upload")
-    def ingest_upload_endpoint(file: UploadFile = File(...)) -> dict[str, Any]:
+    def ingest_upload_endpoint(file: Annotated[UploadFile, File()]) -> dict[str, Any]:
         upload_dir = cfg.data_dir / "uploads"
         upload_dir.mkdir(parents=True, exist_ok=True)
         safe_name = Path(file.filename or "document.md").name
@@ -128,7 +141,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/query", response_model=QueryResponse)
     def query_endpoint(req: QueryRequest) -> QueryResponse:
-        return app.state.engine.query(req.query, strategy=req.strategy, top_k=req.top_k)
+        return app.state.engine.query(
+            req.query,
+            strategy=req.strategy,
+            top_k=req.top_k,
+            collection=req.collection,
+        )
 
     @app.get("/eval/summary")
     def eval_summary(run: bool = Query(default=False, description="Re-run benchmark suite before returning summary")) -> dict[str, Any]:
