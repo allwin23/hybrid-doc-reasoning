@@ -1,0 +1,245 @@
+"""
+Unified HybridRetrievalEngine orchestrator, corpus persistence, and CLI entrypoint.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+from retrieval_engine.adapters import (
+    BaselineChunkRetriever,
+    GraphRetrieverAdapter,
+    TreeRetrieverAdapter,
+    VisualRetrieverAdapter,
+)
+from retrieval_engine.config import Settings
+from retrieval_engine.fusion import build_citations, fuse_evidence, synthesize_answer
+from retrieval_engine.ingest import ingest_file
+from retrieval_engine.models import (
+    DocumentRecord,
+    EvidenceItem,
+    LatencyBreakdown,
+    QueryResponse,
+    StrategyName,
+)
+from retrieval_engine.router import QueryRouter
+
+
+class HybridRetrievalEngine:
+    """Orchestrates document ingestion, 3-paradigm indexing, routing, fusion, and synthesis."""
+
+    def __init__(self, settings: Settings | None = None, load_existing: bool = True) -> None:
+        self.settings = settings or Settings.from_env()
+        self.documents: dict[str, DocumentRecord] = {}
+        self.tree_adapter = TreeRetrieverAdapter()
+        self.graph_adapter = GraphRetrieverAdapter()
+        self.visual_adapter = VisualRetrieverAdapter(
+            colpali_endpoint=self.settings.colpali_inference_endpoint,
+            qdrant_endpoint=self.settings.qdrant_endpoint,
+            qdrant_collection=self.settings.qdrant_collection_name,
+        )
+        self.baseline_adapter = BaselineChunkRetriever()
+        self.router = QueryRouter()
+
+        if load_existing and self.settings.index_file.exists():
+            self.load()
+
+    def ingest_paths(self, paths: list[str | Path], persist: bool = True) -> list[DocumentRecord]:
+        """Ingest one or more files (or directories of docs) and rebuild all four indexes."""
+        resolved_files: list[Path] = []
+        for raw in paths:
+            p = Path(raw)
+            if p.is_dir():
+                for child in sorted(p.iterdir()):
+                    if child.suffix.lower() in (".json", ".md", ".markdown", ".txt", ".pdf"):
+                        resolved_files.append(child)
+            elif p.is_file():
+                resolved_files.append(p)
+            else:
+                raise FileNotFoundError(f"Ingestion path not found: {p}")
+
+        ingested: list[DocumentRecord] = []
+        for fpath in resolved_files:
+            doc = ingest_file(fpath, pages_dir=self.settings.pages_dir)
+            self.documents[doc.doc_id] = doc
+            ingested.append(doc)
+
+        self.rebuild_indexes()
+        if persist:
+            self.save()
+        return ingested
+
+    def rebuild_indexes(self) -> None:
+        docs = list(self.documents.values())
+        self.tree_adapter.index(docs)
+        self.graph_adapter.index(docs)
+        self.visual_adapter.index(docs)
+        self.baseline_adapter.index(docs)
+
+    def save(self) -> None:
+        self.settings.data_dir.mkdir(parents=True, exist_ok=True)
+        payload = [doc.model_dump(mode="json") for doc in self.documents.values()]
+        self.settings.index_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+    def load(self) -> None:
+        raw = json.loads(self.settings.index_file.read_text(encoding="utf-8"))
+        self.documents = {item["doc_id"]: DocumentRecord.model_validate(item) for item in raw}
+        self.rebuild_indexes()
+
+    def clear(self) -> None:
+        self.documents.clear()
+        self.rebuild_indexes()
+        if self.settings.index_file.exists():
+            self.settings.index_file.unlink()
+
+    def query(
+        self,
+        query_text: str,
+        strategy: StrategyName = "auto",
+        top_k: int = 5,
+    ) -> QueryResponse:
+        t_start = time.perf_counter()
+
+        t0 = time.perf_counter()
+        routing = self.router.route(query_text, strategy_override=strategy)
+        routing_ms = (time.perf_counter() - t0) * 1000.0
+
+        ranked_lists: dict[str, list[EvidenceItem]] = {}
+        tree_ms = graph_ms = visual_ms = baseline_ms = 0.0
+
+        if "baseline" in routing.active_strategies:
+            tb = time.perf_counter()
+            ranked_lists["baseline"] = self.baseline_adapter.retrieve(query_text, top_k=top_k)
+            baseline_ms = (time.perf_counter() - tb) * 1000.0
+        else:
+            if routing.weights.get("tree", 0.0) > 0:
+                tt = time.perf_counter()
+                ranked_lists["tree"] = self.tree_adapter.retrieve(query_text, top_k=max(top_k, 5))
+                tree_ms = (time.perf_counter() - tt) * 1000.0
+            if routing.weights.get("graph", 0.0) > 0:
+                tg = time.perf_counter()
+                ranked_lists["graph"] = self.graph_adapter.retrieve(query_text, top_k=max(top_k, 5))
+                graph_ms = (time.perf_counter() - tg) * 1000.0
+            if routing.weights.get("visual", 0.0) > 0:
+                tv = time.perf_counter()
+                ranked_lists["visual"] = self.visual_adapter.retrieve(query_text, top_k=max(top_k, 5))
+                visual_ms = (time.perf_counter() - tv) * 1000.0
+
+        tf = time.perf_counter()
+        if "baseline" in routing.active_strategies:
+            fused = ranked_lists["baseline"][:top_k]
+        else:
+            fused = fuse_evidence(ranked_lists, routing=routing, top_k=top_k)
+        fusion_ms = (time.perf_counter() - tf) * 1000.0
+
+        ts = time.perf_counter()
+        citations = build_citations(fused, max_citations=top_k)
+        answer, est_tokens = synthesize_answer(
+            query=query_text,
+            citations=citations,
+            retrieval_mode=self.settings.retrieval_mode,
+            openai_api_key=self.settings.openai_api_key,
+            openai_base_url=self.settings.openai_base_url,
+            openai_model=self.settings.openai_model,
+        )
+        synthesis_ms = (time.perf_counter() - ts) * 1000.0
+        total_ms = (time.perf_counter() - t_start) * 1000.0
+
+        tree_paths = list(
+            dict.fromkeys(
+                item.section_breadcrumb
+                for item in ranked_lists.get("tree", [])[:3]
+                if item.section_breadcrumb
+            )
+        )
+        graph_paths = [
+            item.graph_path
+            for item in ranked_lists.get("graph", [])[:3]
+            if item.graph_path
+        ]
+        visual_hits = [
+            {
+                "region_id": item.visual_region_id,
+                "doc_id": item.doc_id,
+                "page_number": item.page_number,
+                "bbox": item.bbox,
+                "image_url": item.image_url,
+                "score": item.score,
+                "region_type": item.metadata.get("region_type"),
+            }
+            for item in ranked_lists.get("visual", [])[:3]
+            if item.visual_region_id
+        ]
+
+        return QueryResponse(
+            query=query_text,
+            strategy_requested=strategy,
+            routing=routing,
+            answer=answer,
+            citations=citations,
+            evidence=fused,
+            tree_paths=tree_paths,
+            graph_paths=graph_paths,
+            visual_hits=visual_hits,
+            latency=LatencyBreakdown(
+                routing_ms=round(routing_ms, 3),
+                tree_ms=round(tree_ms, 3),
+                graph_ms=round(graph_ms, 3),
+                visual_ms=round(visual_ms, 3),
+                baseline_ms=round(baseline_ms, 3),
+                fusion_ms=round(fusion_ms, 3),
+                synthesis_ms=round(synthesis_ms, 3),
+                total_ms=round(total_ms, 3),
+            ),
+            estimated_tokens=est_tokens,
+        )
+
+    def stats(self) -> dict:
+        return {
+            "documents": len(self.documents),
+            "pages": sum(d.page_count for d in self.documents.values()),
+            "visual_regions": sum(len(d.visual_regions) for d in self.documents.values()),
+            "graph_nodes": self.graph_adapter.graph.number_of_nodes(),
+            "graph_edges": self.graph_adapter.graph.number_of_edges(),
+            "mode": self.settings.retrieval_mode,
+        }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Hybrid Document Reasoning Engine CLI")
+    parser.add_argument("--data-dir", default=None, help="Override DATA_DIR store path")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_ingest = sub.add_parser("ingest", help="Ingest documents or directories")
+    p_ingest.add_argument("paths", nargs="+", help="Files or directories to ingest")
+
+    p_query = sub.add_parser("query", help="Run a retrieval query")
+    p_query.add_argument("question", help="Question to answer")
+    p_query.add_argument(
+        "--strategy",
+        default="auto",
+        choices=["auto", "tree", "graph", "visual", "hybrid", "baseline"],
+    )
+    p_query.add_argument("--top-k", type=int, default=5)
+
+    sub.add_parser("stats", help="Print corpus index stats")
+
+    args = parser.parse_args()
+    settings = Settings.from_env(data_dir=args.data_dir)
+    engine = HybridRetrievalEngine(settings=settings)
+
+    if args.command == "ingest":
+        docs = engine.ingest_paths(args.paths)
+        print(json.dumps({"ingested": [d.doc_id for d in docs], "stats": engine.stats()}, indent=2))
+    elif args.command == "query":
+        resp = engine.query(args.question, strategy=args.strategy, top_k=args.top_k)
+        print(resp.model_dump_json(indent=2))
+    elif args.command == "stats":
+        print(json.dumps(engine.stats(), indent=2))
+
+
+if __name__ == "__main__":
+    main()
