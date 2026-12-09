@@ -22,5 +22,13 @@
   {
     "id": "abs-06",
     "query": "What is the warranty period for Quantum-Flux-Capacitor v9?"
+  },
+  {
+    "id": "abs-07",
+    "query": "What is the melting point of titanium alloy Ti-6Al-4V?"
+  },
+  {
+    "id": "abs-08",
+    "query": "How many chromosomes does an Atlantic salmon possess?"
   }
 ]
