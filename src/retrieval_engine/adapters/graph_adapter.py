@@ -22,6 +22,7 @@ from retrieval_engine.adapters.base import (
     tokenize,
 )
 from retrieval_engine.models import DocumentRecord, EvidenceItem, GraphEdge, GraphEntity
+from retrieval_engine.normalizer import entity_in_query
 
 # Patterns for deterministic cross-sentence relation extraction when ingesting raw Markdown/PDF
 _ENTITY_PHRASE_RE = re.compile(
@@ -241,7 +242,7 @@ class GraphRetrieverAdapter(BaseRetrieverAdapter):
             lex = lexical_overlap_score(q_tokens, feat["tokens"], self._idf)
             sem = max(0.0, cosine_similarity(q_vec, feat["vec"]))
             name_toks = set(tokenize(name))
-            exact_bonus = 0.25 if name_toks and name_toks.issubset(set(q_tokens)) else 0.0
+            exact_bonus = 0.25 if (entity_in_query(name, query) or (name_toks and name_toks.issubset(set(q_tokens)))) else 0.0
             score = 0.62 * lex + 0.28 * sem + exact_bonus
             if score > 0.06:
                 entity_scores.append((score, name))

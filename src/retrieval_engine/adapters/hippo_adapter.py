@@ -28,6 +28,7 @@ from retrieval_engine.adapters.base import (
 )
 from retrieval_engine.adapters.tree_adapter import iter_tree_nodes
 from retrieval_engine.models import DocumentRecord, EvidenceItem
+from retrieval_engine.normalizer import entity_in_query
 
 
 class HippoRAGRetrieverAdapter(BaseRetrieverAdapter):
@@ -209,7 +210,7 @@ class HippoRAGRetrieverAdapter(BaseRetrieverAdapter):
                 ev_lex = lexical_overlap_score(q_tokens, fact["tokens"], self._idf)
                 sem = max(0.0, cosine_similarity(q_vec, fact["vec"]))
                 entity_anchor = 0.22 if (
-                    fact["source"].lower() in q_lower or fact["target"].lower() in q_lower
+                    entity_in_query(fact["source"], query) or entity_in_query(fact["target"], query)
                 ) else 0.0
                 rel_bonus = 0.0
                 if ev_lex > 0.10:
@@ -247,7 +248,7 @@ class HippoRAGRetrieverAdapter(BaseRetrieverAdapter):
             if ek in reset_map:
                 reset_map[ek] = float(np.mean(vals))
         for ek, edata in self._entities.items():
-            if edata["name"].lower() in q_lower and ek in reset_map:
+            if entity_in_query(edata["name"], query) and ek in reset_map:
                 reset_map[ek] += 0.35 / max(1, len(self._ent_to_passages.get(ek, set()))) ** 0.5
         for pk, raw_s in passage_scores.items():
             norm_s = (raw_s - min_ps) / span if max_ps > min_ps else raw_s
