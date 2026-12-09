@@ -16,6 +16,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from retrieval_web.models import BenchmarkRun, IndexedDocument, IngestionJob, QueryRunLog
+from retrieval_web.security import authorize_api_request
 from retrieval_web.services import (
     delete_document_and_sync,
     enqueue_async_ingest,
@@ -208,6 +209,13 @@ def schema_api(request: HttpRequest) -> JsonResponse:
 
 @require_GET
 def documents_api(request: HttpRequest) -> JsonResponse:
+    collection = request.GET.get("collection", "").strip()
+    key_obj, err = authorize_api_request(request, requested_collection=collection or None)
+    if err is not None:
+        return err
+    if key_obj and key_obj.collection_scope and not collection:
+        collection = key_obj.collection_scope
+
     get_engine()
     try:
         page_num = _parse_int_param(request, "page", default=1, min_val=1, max_val=1000)
@@ -217,7 +225,6 @@ def documents_api(request: HttpRequest) -> JsonResponse:
 
     qs = IndexedDocument.objects.all()
     q_filter = request.GET.get("q", "").strip()
-    collection = request.GET.get("collection", "").strip()
     doc_type = request.GET.get("doc_type", "").strip()
     if q_filter:
         qs = qs.filter(Q(doc_id__icontains=q_filter) | Q(title__icontains=q_filter))
@@ -309,7 +316,11 @@ def ingest_api(request: HttpRequest) -> JsonResponse:
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
 
-    collection = str(payload.get("collection") or "default").strip() or "default"
+    raw_col = str(payload.get("collection") or "").strip()
+    key_obj, err = authorize_api_request(request, requested_collection=raw_col or None)
+    if err is not None:
+        return err
+    collection = raw_col or (key_obj.collection_scope if key_obj and key_obj.collection_scope else "default")
     async_mode = bool(payload.get("async_mode", False))
 
     targets: list[str | Path] = []
@@ -354,11 +365,16 @@ def ingest_api(request: HttpRequest) -> JsonResponse:
 @csrf_exempt
 @require_POST
 def ingest_upload_api(request: HttpRequest) -> JsonResponse:
+    raw_col = str(request.POST.get("collection") or "").strip()
+    key_obj, err = authorize_api_request(request, requested_collection=raw_col or None)
+    if err is not None:
+        return err
+
     uploaded = request.FILES.get("file")
     if uploaded is None:
         return JsonResponse({"error": "Missing multipart file field `file`."}, status=400)
 
-    collection = str(request.POST.get("collection") or "default").strip() or "default"
+    collection = raw_col or (key_obj.collection_scope if key_obj and key_obj.collection_scope else "default")
     safe_name = Path(uploaded.name or "document.md").name
     ext = Path(safe_name).suffix.lower()
     if ext not in ALLOWED_UPLOAD_EXTENSIONS:
@@ -442,6 +458,12 @@ def query_api(request: HttpRequest) -> JsonResponse:
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
 
+    raw_col = payload.get("collection")
+    req_col = str(raw_col).strip() if raw_col else None
+    key_obj, err = authorize_api_request(request, requested_collection=req_col)
+    if err is not None:
+        return err
+
     query_text = str(payload.get("query") or "").strip()
     if not query_text:
         return JsonResponse({"error": "`query` must be a non-empty string."}, status=400)
@@ -450,8 +472,7 @@ def query_api(request: HttpRequest) -> JsonResponse:
     if strategy not in VALID_STRATEGIES:
         return JsonResponse({"error": f"Unsupported strategy `{strategy}`."}, status=400)
 
-    collection = payload.get("collection")
-    collection = str(collection).strip() if collection else None
+    collection = req_col or (key_obj.collection_scope if key_obj and key_obj.collection_scope else None)
 
     try:
         top_k = int(payload.get("top_k", 5))
