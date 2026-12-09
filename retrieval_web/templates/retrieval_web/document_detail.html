@@ -1,0 +1,44 @@
+{% extends "retrieval_web/base.html" %}
+{% block title %}{{ doc.title }} — Document Inspector{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h2>{{ doc.title }} (<code>{{ doc.doc_id }}</code>)</h2>
+  <p class="muted">Format: {{ doc.doc_type }} · Pages: {{ doc.page_count }} · Tree Nodes: {{ doc.tree_node_count }} · Visual Regions: {{ doc.visual_region_count }} · Entities: {{ doc.entity_count }} · Edges: {{ doc.edge_count }}</p>
+</section>
+
+<section class="grid-two">
+  <article class="card">
+    <h2>Section Tree (PageIndex)</h2>
+    <ul class="path-list">
+      {% for node in tree_nodes %}
+      <li><strong>L{{ node.level }}</strong> p.{{ node.page_start }}{% if node.page_end != node.page_start %}-{{ node.page_end }}{% endif %}: {{ node.breadcrumb }}</li>
+      {% endfor %}
+    </ul>
+  </article>
+  <article class="card">
+    <h2>Knowledge Graph Edges (LightRAG + HippoRAG)</h2>
+    <ul class="path-list">
+      {% for edge in edges %}
+      <li><code>{{ edge.source }} --[{{ edge.relation }}]--> {{ edge.target }}</code> <span class="muted">(p.{{ edge.page_number }})</span></li>
+      {% empty %}
+      <li class="muted">No edges extracted.</li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+
+<section class="card">
+  <h2>Rendered Pages & Visual Regions</h2>
+  <div class="grid-three">
+    {% for page in pages %}
+    <div class="vis-card">
+      <div class="cite-meta">Page {{ page.page_number }} ({{ page.layout_mode }})</div>
+      {% if page.image_filename %}
+      <img src="/pages/{{ page.image_filename }}" alt="Page {{ page.page_number }}" />
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

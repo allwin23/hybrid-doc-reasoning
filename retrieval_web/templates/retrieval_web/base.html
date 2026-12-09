@@ -1,0 +1,30 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Hybrid Document Reasoning Engine (Django){% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'retrieval_web/styles.css' %}" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1><a href="{% url 'retrieval_web:workbench' %}" class="brand-link">Hybrid Document Reasoning Engine</a></h1>
+      <p class="subtitle">PageIndex (Tree) · LightRAG (Graph) · HippoRAG (PPR) · ColPali (Visual-Layout)</p>
+    </div>
+    <nav class="nav-links">
+      <a href="{% url 'retrieval_web:workbench' %}">Workbench</a>
+      <a href="{% url 'retrieval_web:corpus' %}">Corpus Explorer</a>
+      <a href="/admin/">Admin</a>
+      <span id="health-pill" class="pill">Django Ready</span>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

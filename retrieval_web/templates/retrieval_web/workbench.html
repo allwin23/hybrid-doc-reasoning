@@ -1,0 +1,91 @@
+{% extends "retrieval_web/base.html" %}
+{% load static %}
+
+{% block content %}
+<section class="card query-panel">
+  <div class="controls-row">
+    <input id="query-input" type="text" placeholder="Ask a structural, multi-hop, PPR associative, or table/chart question…" />
+    <select id="strategy-select">
+      <option value="auto">Auto Router (4-Paradigm)</option>
+      <option value="hybrid">Hybrid (Balanced)</option>
+      <option value="tree">Tree Only (PageIndex)</option>
+      <option value="graph">Graph Only (LightRAG)</option>
+      <option value="hippo">HippoRAG Only (PPR)</option>
+      <option value="visual">Visual Only (ColPali)</option>
+      <option value="baseline">Baseline (Flat Chunk)</option>
+    </select>
+    <button id="run-btn" class="primary">Run Query</button>
+  </div>
+  <div class="presets-row">
+    <span>Presets:</span>
+    <button class="preset" data-q="Under the Regional Failover Policy section, what triggers automatic DNS drain for Edge-Router-EU?">Structural (PageIndex)</button>
+    <button class="preset" data-q="Trace which team owns the session cache datastore whose memory saturation caused Incident INC-408 when Auth-Token-Service fell back to Postgres.">Multi-Hop (LightRAG + HippoRAG)</button>
+    <button class="preset" data-q="From the Cluster Latency & Monthly Cost Matrix table, what was the observed p99 latency and monthly cost for ColQwen-Inference-GPU in Q3 2026?">Visual Table (ColPali)</button>
+    <button class="preset" data-q="According to the Quarterly Inference Throughput vs Tail Latency Trend chart, how did throughput RPS and cache hit ratio change from Q1 to Q3?">Visual Chart (ColPali)</button>
+  </div>
+  <div class="upload-row">
+    <input id="upload-file" type="file" accept=".md,.markdown,.txt,.json,.pdf" />
+    <button id="upload-btn">Upload & Index Document</button>
+    <span id="upload-status" class="muted"></span>
+  </div>
+</section>
+
+<section class="grid-two">
+  <article class="card">
+    <h2>Grounded Answer & Citations</h2>
+    <div id="answer-box" class="answer-box">Submit a query above to inspect 4-paradigm routing, PPR scores, citations, and latency.</div>
+    <div id="citations-list" class="stack"></div>
+  </article>
+
+  <article class="card">
+    <h2>Routing Weights & Latency Breakdown</h2>
+    <div id="routing-box" class="stack"></div>
+    <h3>Stage Latency (ms)</h3>
+    <div id="latency-box" class="stack"></div>
+  </article>
+</section>
+
+<section class="grid-four">
+  <article class="card">
+    <h2>Tree Sections (PageIndex)</h2>
+    <ul id="tree-paths" class="path-list"></ul>
+  </article>
+  <article class="card">
+    <h2>Graph Paths (LightRAG)</h2>
+    <ul id="graph-paths" class="path-list"></ul>
+  </article>
+  <article class="card">
+    <h2>PPR Trails (HippoRAG)</h2>
+    <ul id="hippo-paths" class="path-list"></ul>
+  </article>
+  <article class="card">
+    <h2>Visual Regions (ColPali)</h2>
+    <div id="visual-hits" class="stack"></div>
+  </article>
+</section>
+
+<section class="grid-two">
+  <article class="card">
+    <div class="eval-header">
+      <h2>Baseline vs. Hybrid Benchmark</h2>
+      <button id="refresh-eval-btn">Re-Run Benchmark</button>
+    </div>
+    <div id="eval-summary" class="eval-grid">Loading evaluation summary…</div>
+  </article>
+
+  <article class="card">
+    <h2>Recent Query History (ORM)</h2>
+    <ul id="history-list" class="path-list">
+      {% for q in recent_queries %}
+      <li><code>[{{ q.query_intent }}]</code> {{ q.query_text|truncatechars:72 }} <span class="muted">({{ q.total_ms|floatformat:2 }} ms)</span></li>
+      {% empty %}
+      <li class="muted">No persisted queries yet.</li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'retrieval_web/app.js' %}"></script>
+{% endblock %}
