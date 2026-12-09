@@ -191,5 +191,6 @@ class QueryResponse(BaseModel):
     visual_hits: list[dict[str, Any]] = Field(default_factory=list)
     verification: VerificationSummary | None = None
     abstained: bool = False
+    cache_hit: bool = False
     latency: LatencyBreakdown
     estimated_tokens: int = 0

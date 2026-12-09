@@ -176,7 +176,7 @@ def run_evaluation(
         ("hybrid", "auto"),
     ):
         for case in cases:
-            resp = engine.query(case["query"], strategy=strat_arg, top_k=top_k)  # type: ignore[arg-type]
+            resp = engine.query(case["query"], strategy=strat_arg, top_k=top_k, use_cache=False)  # type: ignore[arg-type]
             results_by_mode[strategy_mode].append(_score_case(case, resp, valid_doc_pages))
 
     summary: dict[str, Any] = {

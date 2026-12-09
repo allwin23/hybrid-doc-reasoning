@@ -17,6 +17,7 @@ from retrieval_engine.adapters import (
     VisualRetrieverAdapter,
 )
 from retrieval_engine.adapters.base import tokenize
+from retrieval_engine.cache import QueryLRUCache
 from retrieval_engine.config import Settings
 from retrieval_engine.fusion import build_citations, fuse_evidence, synthesize_answer
 from retrieval_engine.ingest import ingest_file
@@ -47,6 +48,10 @@ class HybridRetrievalEngine:
         )
         self.baseline_adapter = BaselineChunkRetriever()
         self.router = QueryRouter()
+        self.cache = QueryLRUCache(
+            max_size=self.settings.query_cache_size,
+            ttl_sec=self.settings.query_cache_ttl_sec,
+        )
 
         if load_existing and self.settings.index_file.exists():
             self.load()
@@ -88,6 +93,7 @@ class HybridRetrievalEngine:
         self.hippo_adapter.index(docs)
         self.visual_adapter.index(docs)
         self.baseline_adapter.index(docs)
+        self.cache.invalidate_all()
 
     def save(self) -> None:
         self.settings.data_dir.mkdir(parents=True, exist_ok=True)
@@ -126,8 +132,17 @@ class HybridRetrievalEngine:
         strategy: StrategyName = "auto",
         top_k: int = 5,
         collection: str | None = None,
+        use_cache: bool = True,
     ) -> QueryResponse:
         t_start = time.perf_counter()
+
+        if use_cache:
+            cached = self.cache.get(query_text, strategy, top_k, collection)
+            if cached is not None:
+                cloned: QueryResponse = cached.model_copy(deep=True)
+                cloned.cache_hit = True
+                cloned.latency.total_ms = round((time.perf_counter() - t_start) * 1000.0, 3)
+                return cloned
 
         # When collection filter is active, scope adapters strictly to matching documents
         if collection:
@@ -246,7 +261,7 @@ class HybridRetrievalEngine:
             if item.visual_region_id
         ]
 
-        return QueryResponse(
+        resp = QueryResponse(
             query=query_text,
             strategy_requested=strategy,
             routing=routing,
@@ -259,6 +274,7 @@ class HybridRetrievalEngine:
             visual_hits=visual_hits,
             verification=verification,
             abstained=abstained,
+            cache_hit=False,
             latency=LatencyBreakdown(
                 routing_ms=round(routing_ms, 3),
                 tree_ms=round(tree_ms, 3),
@@ -272,6 +288,9 @@ class HybridRetrievalEngine:
             ),
             estimated_tokens=est_tokens,
         )
+        if use_cache:
+            self.cache.put(query_text, strategy, top_k, collection, resp)
+        return resp
 
     def _build_scoped_adapters(
         self, docs: list[DocumentRecord]
@@ -306,6 +325,7 @@ class HybridRetrievalEngine:
             "graph_edges": self.graph_adapter.graph.number_of_edges(),
             "hippo_nodes": self.hippo_adapter.graph.number_of_nodes(),
             "hippo_edges": self.hippo_adapter.graph.number_of_edges(),
+            "cache": self.cache.stats(),
             "mode": self.settings.retrieval_mode,
         }
 
