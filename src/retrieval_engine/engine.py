@@ -190,15 +190,16 @@ class HybridRetrievalEngine:
         ts = time.perf_counter()
         q_toks = set(tokenize(query_text))
         abstained = False
-        if not fused or not q_toks:
-            abstained = True
-        else:
-            top_text_toks: set[str] = set()
-            for item in fused[:3]:
-                top_text_toks.update(tokenize(item.snippet))
-            max_raw = max(item.raw_score for item in fused[:3])
-            if not (q_toks & top_text_toks) and max_raw < self.settings.abstain_min_raw_score:
+        if "baseline" not in routing.active_strategies:
+            if not fused or not q_toks:
                 abstained = True
+            else:
+                top_text_toks: set[str] = set()
+                for item in fused[:3]:
+                    top_text_toks.update(tokenize(item.snippet))
+                max_raw = max(item.raw_score for item in fused[:3])
+                if not (q_toks & top_text_toks) and max_raw < self.settings.abstain_min_raw_score:
+                    abstained = True
 
         if abstained:
             citations = []
