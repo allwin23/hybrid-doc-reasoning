@@ -63,6 +63,38 @@
       <li><code>{{ stage }}</code>: {{ ms }} ms</li>
       {% endfor %}
     </ul>
+
+    <h3>Operator Feedback</h3>
+    <div style="display:flex;gap:8px;margin-bottom:8px;">
+      <button type="button" class="fb-btn" data-rating="1">Helpful (+1)</button>
+      <button type="button" class="fb-btn" data-rating="-1">Needs Work (-1)</button>
+      <span id="fb-status" class="muted"></span>
+    </div>
+    <ul class="path-list">
+      {% for fb in feedbacks %}
+      <li><code>{{ fb.rating|stringformat:"+d" }}</code> {{ fb.comment|default:"No comment" }}</li>
+      {% empty %}
+      <li class="muted">No feedback recorded yet.</li>
+      {% endfor %}
+    </ul>
   </article>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll(".fb-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const rating = Number(btn.dataset.rating);
+    const res = await fetch("/api/traces/{{ trace.id }}/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rating }),
+    });
+    if (res.ok) {
+      document.getElementById("fb-status").textContent = "Saved!";
+    }
+  });
+});
+</script>
 {% endblock %}
