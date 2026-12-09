@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import secrets
+
 from django.db import models
 
 
@@ -154,6 +157,45 @@ class IngestionJob(models.Model):
 
     def __str__(self) -> str:
         return f"Job {self.job_id} ({self.status})"
+
+
+class WorkspaceAPIKey(models.Model):
+    name = models.CharField(max_length=120)
+    key_prefix = models.CharField(max_length=16, db_index=True)
+    key_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    collection_scope = models.CharField(max_length=100, blank=True, default="")
+    rate_limit_rpm = models.PositiveIntegerField(default=120)
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        status = "active" if self.is_active else "revoked"
+        return f"{self.name} ({self.key_prefix}..., {status})"
+
+    @staticmethod
+    def hash_raw_key(raw_key: str) -> str:
+        return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def issue_key(
+        cls,
+        name: str,
+        collection_scope: str = "",
+        rate_limit_rpm: int = 120,
+    ) -> tuple[WorkspaceAPIKey, str]:
+        raw_key = f"hdr_{secrets.token_urlsafe(24)}"
+        obj = cls.objects.create(
+            name=name,
+            key_prefix=raw_key[:12],
+            key_hash=cls.hash_raw_key(raw_key),
+            collection_scope=collection_scope,
+            rate_limit_rpm=rate_limit_rpm,
+        )
+        return obj, raw_key
 
 
 class BenchmarkRun(models.Model):

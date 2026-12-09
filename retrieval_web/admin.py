@@ -12,6 +12,7 @@ from retrieval_web.models import (
     QueryRunLog,
     SectionTreeNode,
     VisualRegionRecord,
+    WorkspaceAPIKey,
 )
 
 
@@ -93,6 +94,13 @@ class IngestionJobAdmin(admin.ModelAdmin):
     list_display = ("job_id", "collection", "status", "document_count", "duration_ms", "created_at", "finished_at")
     list_filter = ("status", "collection")
     search_fields = ("job_id", "source_description", "error_message")
+
+
+@admin.register(WorkspaceAPIKey)
+class WorkspaceAPIKeyAdmin(admin.ModelAdmin):
+    list_display = ("name", "key_prefix", "collection_scope", "rate_limit_rpm", "is_active", "last_used_at")
+    list_filter = ("is_active", "collection_scope")
+    search_fields = ("name", "key_prefix")
 
 
 @admin.register(BenchmarkRun)
