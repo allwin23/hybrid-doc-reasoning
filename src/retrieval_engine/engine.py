@@ -12,6 +12,7 @@ from pathlib import Path
 from retrieval_engine.adapters import (
     BaselineChunkRetriever,
     GraphRetrieverAdapter,
+    HippoRAGRetrieverAdapter,
     TreeRetrieverAdapter,
     VisualRetrieverAdapter,
 )
@@ -36,6 +37,7 @@ class HybridRetrievalEngine:
         self.documents: dict[str, DocumentRecord] = {}
         self.tree_adapter = TreeRetrieverAdapter()
         self.graph_adapter = GraphRetrieverAdapter()
+        self.hippo_adapter = HippoRAGRetrieverAdapter()
         self.visual_adapter = VisualRetrieverAdapter(
             colpali_endpoint=self.settings.colpali_inference_endpoint,
             qdrant_endpoint=self.settings.qdrant_endpoint,
@@ -76,6 +78,7 @@ class HybridRetrievalEngine:
         docs = list(self.documents.values())
         self.tree_adapter.index(docs)
         self.graph_adapter.index(docs)
+        self.hippo_adapter.index(docs)
         self.visual_adapter.index(docs)
         self.baseline_adapter.index(docs)
 
@@ -108,7 +111,7 @@ class HybridRetrievalEngine:
         routing_ms = (time.perf_counter() - t0) * 1000.0
 
         ranked_lists: dict[str, list[EvidenceItem]] = {}
-        tree_ms = graph_ms = visual_ms = baseline_ms = 0.0
+        tree_ms = graph_ms = hippo_ms = visual_ms = baseline_ms = 0.0
 
         if "baseline" in routing.active_strategies:
             tb = time.perf_counter()
@@ -123,6 +126,10 @@ class HybridRetrievalEngine:
                 tg = time.perf_counter()
                 ranked_lists["graph"] = self.graph_adapter.retrieve(query_text, top_k=max(top_k, 5))
                 graph_ms = (time.perf_counter() - tg) * 1000.0
+            if routing.weights.get("hippo", 0.0) > 0:
+                th = time.perf_counter()
+                ranked_lists["hippo"] = self.hippo_adapter.retrieve(query_text, top_k=max(top_k, 5))
+                hippo_ms = (time.perf_counter() - th) * 1000.0
             if routing.weights.get("visual", 0.0) > 0:
                 tv = time.perf_counter()
                 ranked_lists["visual"] = self.visual_adapter.retrieve(query_text, top_k=max(top_k, 5))
@@ -160,6 +167,11 @@ class HybridRetrievalEngine:
             for item in ranked_lists.get("graph", [])[:3]
             if item.graph_path
         ]
+        hippo_paths = [
+            item.graph_path
+            for item in ranked_lists.get("hippo", [])[:3]
+            if item.graph_path
+        ]
         visual_hits = [
             {
                 "region_id": item.visual_region_id,
@@ -183,11 +195,13 @@ class HybridRetrievalEngine:
             evidence=fused,
             tree_paths=tree_paths,
             graph_paths=graph_paths,
+            hippo_paths=hippo_paths,
             visual_hits=visual_hits,
             latency=LatencyBreakdown(
                 routing_ms=round(routing_ms, 3),
                 tree_ms=round(tree_ms, 3),
                 graph_ms=round(graph_ms, 3),
+                hippo_ms=round(hippo_ms, 3),
                 visual_ms=round(visual_ms, 3),
                 baseline_ms=round(baseline_ms, 3),
                 fusion_ms=round(fusion_ms, 3),
@@ -204,6 +218,8 @@ class HybridRetrievalEngine:
             "visual_regions": sum(len(d.visual_regions) for d in self.documents.values()),
             "graph_nodes": self.graph_adapter.graph.number_of_nodes(),
             "graph_edges": self.graph_adapter.graph.number_of_edges(),
+            "hippo_nodes": self.hippo_adapter.graph.number_of_nodes(),
+            "hippo_edges": self.hippo_adapter.graph.number_of_edges(),
             "mode": self.settings.retrieval_mode,
         }
 
@@ -221,7 +237,7 @@ def main() -> None:
     p_query.add_argument(
         "--strategy",
         default="auto",
-        choices=["auto", "tree", "graph", "visual", "hybrid", "baseline"],
+        choices=["auto", "tree", "graph", "hippo", "visual", "hybrid", "baseline"],
     )
     p_query.add_argument("--top-k", type=int, default=5)
 

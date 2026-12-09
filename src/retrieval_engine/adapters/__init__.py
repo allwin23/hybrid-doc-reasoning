@@ -2,6 +2,7 @@
 
 from retrieval_engine.adapters.base import BaseRetrieverAdapter, BaselineChunkRetriever
 from retrieval_engine.adapters.graph_adapter import GraphRetrieverAdapter
+from retrieval_engine.adapters.hippo_adapter import HippoRAGRetrieverAdapter
 from retrieval_engine.adapters.tree_adapter import TreeRetrieverAdapter
 from retrieval_engine.adapters.visual_adapter import VisualRetrieverAdapter
 
@@ -10,5 +11,6 @@ __all__ = [
     "BaselineChunkRetriever",
     "TreeRetrieverAdapter",
     "GraphRetrieverAdapter",
+    "HippoRAGRetrieverAdapter",
     "VisualRetrieverAdapter",
 ]

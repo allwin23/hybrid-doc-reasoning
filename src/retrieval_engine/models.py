@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 from pydantic import BaseModel, Field
 
-StrategyName = Literal["auto", "tree", "graph", "visual", "hybrid", "baseline"]
+StrategyName = Literal["auto", "tree", "graph", "hippo", "visual", "hybrid", "baseline"]
 RegionType = Literal["table", "chart", "multi_column", "figure", "text_block"]
 
 
@@ -96,7 +96,7 @@ class EvidenceItem(BaseModel):
     """Normalized retrieval hit returned by an adapter prior to or after fusion."""
 
     evidence_id: str
-    strategy: Literal["tree", "graph", "visual", "baseline"]
+    strategy: Literal["tree", "graph", "hippo", "visual", "baseline"]
     doc_id: str
     doc_title: str = ""
     page_number: int
@@ -131,7 +131,7 @@ class Citation(BaseModel):
 class RoutingDecision(BaseModel):
     """Query router decision detailing intent classification and adapter weights."""
 
-    query_intent: Literal["structural", "multi_hop", "visual_layout", "hybrid", "baseline"]
+    query_intent: Literal["structural", "multi_hop", "associative_ppr", "visual_layout", "hybrid", "baseline"]
     weights: dict[str, float]
     active_strategies: list[str]
     reasons: list[str] = Field(default_factory=list)
@@ -143,6 +143,7 @@ class LatencyBreakdown(BaseModel):
     routing_ms: float = 0.0
     tree_ms: float = 0.0
     graph_ms: float = 0.0
+    hippo_ms: float = 0.0
     visual_ms: float = 0.0
     baseline_ms: float = 0.0
     fusion_ms: float = 0.0
@@ -161,6 +162,7 @@ class QueryResponse(BaseModel):
     evidence: list[EvidenceItem] = Field(default_factory=list)
     tree_paths: list[str] = Field(default_factory=list)
     graph_paths: list[list[str]] = Field(default_factory=list)
+    hippo_paths: list[list[str]] = Field(default_factory=list)
     visual_hits: list[dict[str, Any]] = Field(default_factory=list)
     latency: LatencyBreakdown
     estimated_tokens: int = 0

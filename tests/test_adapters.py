@@ -53,3 +53,17 @@ def test_visual_adapter_retrieves_table_and_chart_with_bbox(tmp_path: Path) -> N
     assert chart_hits
     assert chart_hits[0].visual_region_id == "q3_ops-p2-chart-1"
     assert "94.1" in chart_hits[0].snippet
+
+
+def test_hippo_adapter_ranks_associative_passages_via_ppr(tmp_path: Path) -> None:
+    engine = _build_fixture_engine(tmp_path)
+    hits = engine.hippo_adapter.retrieve(
+        "Which team owns Redis-Cluster-EU whose eviction triggered Incident INC-408?",
+        top_k=4,
+    )
+    assert hits
+    assert hits[0].strategy == "hippo"
+    assert hits[0].metadata["ppr_score"] > 0
+    combined = " ".join(h.snippet for h in hits)
+    assert "Redis-Cluster-EU" in combined
+    assert "Core-Data-Platform-Team" in combined

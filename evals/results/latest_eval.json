@@ -1,11 +1,13 @@
 {
-  "generated_at_utc": "2026-12-09T15:10:52.272047+00:00",
+  "generated_at_utc": "2026-12-09T15:23:14.534204+00:00",
   "corpus_stats": {
     "documents": 4,
     "pages": 9,
     "visual_regions": 6,
     "graph_nodes": 42,
     "graph_edges": 43,
+    "hippo_nodes": 63,
+    "hippo_edges": 118,
     "mode": "local"
   },
   "top_k": 5,
@@ -16,21 +18,21 @@
       "recall_at_k": 1.0,
       "fact_coverage": 0.4444,
       "citation_accuracy": 0.3067,
-      "p50_latency_ms": 0.513,
-      "p95_latency_ms": 0.606,
-      "mean_latency_ms": 0.523,
+      "p50_latency_ms": 1.187,
+      "p95_latency_ms": 1.45,
+      "mean_latency_ms": 1.224,
       "avg_estimated_tokens": 561.1
     },
     "hybrid": {
       "query_count": 15,
       "hit_at_k": 1.0,
       "recall_at_k": 1.0,
-      "fact_coverage": 0.9667,
-      "citation_accuracy": 0.9667,
-      "p50_latency_ms": 3.936,
-      "p95_latency_ms": 4.926,
-      "mean_latency_ms": 3.898,
-      "avg_estimated_tokens": 722.0
+      "fact_coverage": 1.0,
+      "citation_accuracy": 1.0,
+      "p50_latency_ms": 7.907,
+      "p95_latency_ms": 11.924,
+      "mean_latency_ms": 8.1,
+      "avg_estimated_tokens": 776.3
     }
   },
   "by_category": {
@@ -41,21 +43,21 @@
         "recall_at_k": 1.0,
         "fact_coverage": 0.0,
         "citation_accuracy": 0.0,
-        "p50_latency_ms": 0.563,
-        "p95_latency_ms": 0.63,
-        "mean_latency_ms": 0.563,
+        "p50_latency_ms": 1.16,
+        "p95_latency_ms": 1.342,
+        "mean_latency_ms": 1.192,
         "avg_estimated_tokens": 538.2
       },
       "hybrid": {
         "query_count": 4,
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
-        "fact_coverage": 0.875,
-        "citation_accuracy": 0.875,
-        "p50_latency_ms": 4.593,
-        "p95_latency_ms": 5.415,
-        "mean_latency_ms": 4.759,
-        "avg_estimated_tokens": 701.2
+        "fact_coverage": 1.0,
+        "citation_accuracy": 1.0,
+        "p50_latency_ms": 8.213,
+        "p95_latency_ms": 9.3,
+        "mean_latency_ms": 8.453,
+        "avg_estimated_tokens": 775.5
       }
     },
     "single_hop": {
@@ -65,9 +67,9 @@
         "recall_at_k": 1.0,
         "fact_coverage": 0.5,
         "citation_accuracy": 0.5,
-        "p50_latency_ms": 0.498,
-        "p95_latency_ms": 0.518,
-        "mean_latency_ms": 0.498,
+        "p50_latency_ms": 1.338,
+        "p95_latency_ms": 1.448,
+        "mean_latency_ms": 1.353,
         "avg_estimated_tokens": 539.7
       },
       "hybrid": {
@@ -76,10 +78,10 @@
         "recall_at_k": 1.0,
         "fact_coverage": 1.0,
         "citation_accuracy": 1.0,
-        "p50_latency_ms": 3.711,
-        "p95_latency_ms": 4.107,
-        "mean_latency_ms": 3.607,
-        "avg_estimated_tokens": 560.0
+        "p50_latency_ms": 10.979,
+        "p95_latency_ms": 13.814,
+        "mean_latency_ms": 11.406,
+        "avg_estimated_tokens": 650.0
       }
     },
     "structural": {
@@ -89,9 +91,9 @@
         "recall_at_k": 1.0,
         "fact_coverage": 0.2222,
         "citation_accuracy": 0.1333,
-        "p50_latency_ms": 0.53,
-        "p95_latency_ms": 0.586,
-        "mean_latency_ms": 0.55,
+        "p50_latency_ms": 1.187,
+        "p95_latency_ms": 1.189,
+        "mean_latency_ms": 1.187,
         "avg_estimated_tokens": 582.3
       },
       "hybrid": {
@@ -100,10 +102,10 @@
         "recall_at_k": 1.0,
         "fact_coverage": 1.0,
         "citation_accuracy": 1.0,
-        "p50_latency_ms": 3.724,
-        "p95_latency_ms": 4.313,
-        "mean_latency_ms": 3.574,
-        "avg_estimated_tokens": 649.0
+        "p50_latency_ms": 7.725,
+        "p95_latency_ms": 8.811,
+        "mean_latency_ms": 7.259,
+        "avg_estimated_tokens": 754.7
       }
     },
     "visual_layout": {
@@ -113,9 +115,9 @@
         "recall_at_k": 1.0,
         "fact_coverage": 0.9,
         "citation_accuracy": 0.54,
-        "p50_latency_ms": 0.489,
-        "p95_latency_ms": 0.51,
-        "mean_latency_ms": 0.491,
+        "p50_latency_ms": 1.13,
+        "p95_latency_ms": 1.402,
+        "mean_latency_ms": 1.194,
         "avg_estimated_tokens": 579.4
       },
       "hybrid": {
@@ -124,10 +126,10 @@
         "recall_at_k": 1.0,
         "fact_coverage": 1.0,
         "citation_accuracy": 1.0,
-        "p50_latency_ms": 3.438,
-        "p95_latency_ms": 4.144,
-        "mean_latency_ms": 3.58,
-        "avg_estimated_tokens": 879.6
+        "p50_latency_ms": 6.28,
+        "p95_latency_ms": 7.07,
+        "mean_latency_ms": 6.34,
+        "avg_estimated_tokens": 865.8
       }
     }
   },
@@ -142,6 +144,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -152,7 +155,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.52,
+        "latency_ms": 1.46,
         "estimated_tokens": 544,
         "top_citations": [
           {
@@ -190,6 +193,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -200,7 +204,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.476,
+        "latency_ms": 1.262,
         "estimated_tokens": 529,
         "top_citations": [
           {
@@ -238,6 +242,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -248,7 +253,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.498,
+        "latency_ms": 1.338,
         "estimated_tokens": 546,
         "top_citations": [
           {
@@ -286,6 +291,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -296,7 +302,7 @@
         "all_citations_valid": true,
         "structural_preserved": false,
         "visual_region_grounded": true,
-        "latency_ms": 0.592,
+        "latency_ms": 1.185,
         "estimated_tokens": 546,
         "top_citations": [
           {
@@ -334,6 +340,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -344,7 +351,7 @@
         "all_citations_valid": true,
         "structural_preserved": false,
         "visual_region_grounded": true,
-        "latency_ms": 0.53,
+        "latency_ms": 1.187,
         "estimated_tokens": 616,
         "top_citations": [
           {
@@ -382,6 +389,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -392,7 +400,7 @@
         "all_citations_valid": true,
         "structural_preserved": false,
         "visual_region_grounded": true,
-        "latency_ms": 0.527,
+        "latency_ms": 1.189,
         "estimated_tokens": 585,
         "top_citations": [
           {
@@ -430,6 +438,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -440,7 +449,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.64,
+        "latency_ms": 1.372,
         "estimated_tokens": 613,
         "top_citations": [
           {
@@ -478,6 +487,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -488,7 +498,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.486,
+        "latency_ms": 1.173,
         "estimated_tokens": 549,
         "top_citations": [
           {
@@ -526,6 +536,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -536,7 +547,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.555,
+        "latency_ms": 1.148,
         "estimated_tokens": 441,
         "top_citations": [
           {
@@ -574,6 +585,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -584,7 +596,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.571,
+        "latency_ms": 1.076,
         "estimated_tokens": 550,
         "top_citations": [
           {
@@ -622,6 +634,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -632,7 +645,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 0.48,
+        "latency_ms": 1.094,
         "estimated_tokens": 515,
         "top_citations": [
           {
@@ -670,6 +683,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -680,7 +694,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 0.513,
+        "latency_ms": 1.13,
         "estimated_tokens": 634,
         "top_citations": [
           {
@@ -718,6 +732,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -728,7 +743,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 0.489,
+        "latency_ms": 1.07,
         "estimated_tokens": 591,
         "top_citations": [
           {
@@ -766,6 +781,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -776,7 +792,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 0.475,
+        "latency_ms": 1.231,
         "estimated_tokens": 607,
         "top_citations": [
           {
@@ -814,6 +830,7 @@
         "weights": {
           "tree": 0.0,
           "graph": 0.0,
+          "hippo": 0.0,
           "visual": 0.0,
           "baseline": 1.0
         },
@@ -824,7 +841,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 0.499,
+        "latency_ms": 1.445,
         "estimated_tokens": 550,
         "top_citations": [
           {
@@ -862,9 +879,10 @@
         "strategy": "auto",
         "routed_intent": "hybrid",
         "weights": {
-          "tree": 0.3415,
-          "graph": 0.3415,
-          "visual": 0.3171
+          "tree": 0.2553,
+          "graph": 0.2553,
+          "hippo": 0.234,
+          "visual": 0.2553
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -873,8 +891,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 4.151,
-        "estimated_tokens": 530,
+        "latency_ms": 14.129,
+        "estimated_tokens": 762,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -906,11 +924,15 @@
           },
           {
             "citation_id": "C3",
-            "doc_id": "platform_architecture_spec",
-            "page_number": 2,
-            "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 2. Data and Cache Tier",
+            "doc_id": "security_compliance_matrix",
+            "page_number": 1,
+            "section_breadcrumb": "Cryptographic Key Management Policy",
             "visual_region_id": null,
-            "graph_path": []
+            "graph_path": [
+              "SOC2-CC6.1",
+              "[GOVERNED_BY]",
+              "Vault-KMS"
+            ]
           }
         ]
       },
@@ -921,9 +943,10 @@
         "strategy": "auto",
         "routed_intent": "hybrid",
         "weights": {
-          "tree": 0.3415,
-          "graph": 0.3415,
-          "visual": 0.3171
+          "tree": 0.2553,
+          "graph": 0.2553,
+          "hippo": 0.234,
+          "visual": 0.2553
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -932,8 +955,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 2.959,
-        "estimated_tokens": 497,
+        "latency_ms": 9.11,
+        "estimated_tokens": 582,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -953,11 +976,9 @@
             "citation_id": "C2",
             "doc_id": "security_compliance_matrix",
             "page_number": 1,
-            "section_breadcrumb": "Cryptographic Key Management Policy",
+            "section_breadcrumb": "Cryptographic Key Management Policy > Service Compliance Scope",
             "visual_region_id": null,
             "graph_path": [
-              "Auth-Token-Service",
-              "[GOVERNED_BY]",
               "SOC2-CC6.1",
               "[ENFORCED_BY]",
               "Vault-KMS"
@@ -970,6 +991,8 @@
             "section_breadcrumb": "Cryptographic Key Management Policy",
             "visual_region_id": null,
             "graph_path": [
+              "Auth-Token-Service",
+              "[GOVERNED_BY]",
               "SOC2-CC6.1",
               "[ENFORCED_BY]",
               "Vault-KMS"
@@ -984,9 +1007,10 @@
         "strategy": "auto",
         "routed_intent": "hybrid",
         "weights": {
-          "tree": 0.3415,
-          "graph": 0.3415,
-          "visual": 0.3171
+          "tree": 0.2553,
+          "graph": 0.2553,
+          "hippo": 0.234,
+          "visual": 0.2553
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -995,8 +1019,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 3.711,
-        "estimated_tokens": 653,
+        "latency_ms": 10.979,
+        "estimated_tokens": 606,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -1028,11 +1052,15 @@
           },
           {
             "citation_id": "C3",
-            "doc_id": "incident_postmortem_inc_408",
+            "doc_id": "q3_operations_report",
             "page_number": 1,
-            "section_breadcrumb": "Postmortem Report: Incident INC-408 (EU-Central Auth Degradation)",
+            "section_breadcrumb": "Executive Summary > Reliability Highlights",
             "visual_region_id": null,
-            "graph_path": []
+            "graph_path": [
+              "INC-408",
+              "[RELATED_TO]",
+              "EU-Central"
+            ]
           }
         ]
       },
@@ -1043,9 +1071,10 @@
         "strategy": "auto",
         "routed_intent": "structural",
         "weights": {
-          "tree": 0.5263,
-          "graph": 0.2456,
-          "visual": 0.2281
+          "tree": 0.4444,
+          "graph": 0.1905,
+          "hippo": 0.1746,
+          "visual": 0.1905
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1054,8 +1083,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 3.724,
-        "estimated_tokens": 677,
+        "latency_ms": 8.932,
+        "estimated_tokens": 750,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -1077,15 +1106,23 @@
             "page_number": 1,
             "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 1. Control Plane Overview > 1.1 Edge Ingress and Routing",
             "visual_region_id": null,
-            "graph_path": []
+            "graph_path": [
+              "Edge-Router-EU",
+              "[DEPENDS_ON]",
+              "DNS"
+            ]
           },
           {
             "citation_id": "C3",
             "doc_id": "platform_architecture_spec",
             "page_number": 1,
-            "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 1. Control Plane Overview",
+            "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 1. Control Plane Overview > 1.2 Identity and Token Verification",
             "visual_region_id": null,
-            "graph_path": []
+            "graph_path": [
+              "Edge-Router-EU",
+              "[DEPENDS_ON]",
+              "DNS"
+            ]
           }
         ]
       },
@@ -1096,9 +1133,10 @@
         "strategy": "auto",
         "routed_intent": "structural",
         "weights": {
-          "tree": 0.449,
-          "graph": 0.2857,
-          "visual": 0.2653
+          "tree": 0.3636,
+          "graph": 0.2182,
+          "hippo": 0.2,
+          "visual": 0.2182
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1107,8 +1145,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 2.619,
-        "estimated_tokens": 649,
+        "latency_ms": 5.119,
+        "estimated_tokens": 675,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -1140,7 +1178,11 @@
             "page_number": 2,
             "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 2. Data and Cache Tier > 2.1 Session Cache Architecture",
             "visual_region_id": null,
-            "graph_path": []
+            "graph_path": [
+              "Auth-Token-Service",
+              "[DEPENDS_ON]",
+              "Redis-Cluster-EU"
+            ]
           }
         ]
       },
@@ -1151,9 +1193,10 @@
         "strategy": "auto",
         "routed_intent": "structural",
         "weights": {
-          "tree": 0.5263,
-          "graph": 0.2456,
-          "visual": 0.2281
+          "tree": 0.4444,
+          "graph": 0.1905,
+          "hippo": 0.1746,
+          "visual": 0.1905
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1162,8 +1205,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 4.378,
-        "estimated_tokens": 621,
+        "latency_ms": 7.725,
+        "estimated_tokens": 839,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -1181,19 +1224,27 @@
           },
           {
             "citation_id": "C2",
-            "doc_id": "security_compliance_matrix",
-            "page_number": 1,
-            "section_breadcrumb": "Cryptographic Key Management Policy",
-            "visual_region_id": null,
-            "graph_path": []
-          },
-          {
-            "citation_id": "C3",
             "doc_id": "platform_architecture_spec",
             "page_number": 2,
             "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 2. Data and Cache Tier > 2.2 Persistent Metadata Store",
             "visual_region_id": null,
-            "graph_path": []
+            "graph_path": [
+              "Postgres-Control-DB",
+              "[GOVERNED_BY]",
+              "AES-256-GCM"
+            ]
+          },
+          {
+            "citation_id": "C3",
+            "doc_id": "security_compliance_matrix",
+            "page_number": 1,
+            "section_breadcrumb": "Cryptographic Key Management Policy",
+            "visual_region_id": null,
+            "graph_path": [
+              "Auth-Token-Service",
+              "[DEPENDS_ON]",
+              "Postgres-Control-DB"
+            ]
           }
         ]
       },
@@ -1204,19 +1255,20 @@
         "strategy": "auto",
         "routed_intent": "multi_hop",
         "weights": {
-          "tree": 0.2059,
-          "graph": 0.6029,
-          "visual": 0.1912
+          "tree": 0.1263,
+          "graph": 0.3947,
+          "hippo": 0.3526,
+          "visual": 0.1263
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
-        "fact_coverage": 0.5,
-        "citation_accuracy": 0.5,
+        "fact_coverage": 1.0,
+        "citation_accuracy": 1.0,
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 5.549,
-        "estimated_tokens": 649,
+        "latency_ms": 9.477,
+        "estimated_tokens": 782,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -1252,9 +1304,13 @@
             "citation_id": "C3",
             "doc_id": "incident_postmortem_inc_408",
             "page_number": 1,
-            "section_breadcrumb": "Postmortem Report: Incident INC-408 (EU-Central Auth Degradation) > 1. Incident Summary",
+            "section_breadcrumb": "Postmortem Report: Incident INC-408 (EU-Central Auth Degradation) > 2. Impacted Services and Mitigation > 2.1 Downstream Blast Radius",
             "visual_region_id": null,
-            "graph_path": []
+            "graph_path": [
+              "Auth-Token-Service",
+              "[OWNED_BY]",
+              "Identity-Core-Squad"
+            ]
           }
         ]
       },
@@ -1265,9 +1321,10 @@
         "strategy": "auto",
         "routed_intent": "multi_hop",
         "weights": {
-          "tree": 0.2373,
-          "graph": 0.5424,
-          "visual": 0.2203
+          "tree": 0.1519,
+          "graph": 0.3671,
+          "hippo": 0.3291,
+          "visual": 0.1519
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1276,25 +1333,11 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 4.659,
+        "latency_ms": 8.129,
         "estimated_tokens": 657,
         "top_citations": [
           {
             "citation_id": "C1",
-            "doc_id": "security_compliance_matrix",
-            "page_number": 1,
-            "section_breadcrumb": "Cryptographic Key Management Policy",
-            "visual_region_id": null,
-            "graph_path": [
-              "Auth-Token-Service",
-              "[GOVERNED_BY]",
-              "SOC2-CC6.1",
-              "[GOVERNED_BY]",
-              "Vault-KMS"
-            ]
-          },
-          {
-            "citation_id": "C2",
             "doc_id": "security_compliance_matrix",
             "page_number": 1,
             "section_breadcrumb": "Cryptographic Key Management Policy > Service Compliance Scope",
@@ -1305,6 +1348,20 @@
               "Auth-Token-Service",
               "[GOVERNED_BY]",
               "JWT"
+            ]
+          },
+          {
+            "citation_id": "C2",
+            "doc_id": "security_compliance_matrix",
+            "page_number": 1,
+            "section_breadcrumb": "Cryptographic Key Management Policy",
+            "visual_region_id": null,
+            "graph_path": [
+              "Auth-Token-Service",
+              "[GOVERNED_BY]",
+              "SOC2-CC6.1",
+              "[GOVERNED_BY]",
+              "Vault-KMS"
             ]
           },
           {
@@ -1330,9 +1387,10 @@
         "strategy": "auto",
         "routed_intent": "multi_hop",
         "weights": {
-          "tree": 0.2059,
-          "graph": 0.6029,
-          "visual": 0.1912
+          "tree": 0.1263,
+          "graph": 0.3947,
+          "hippo": 0.3526,
+          "visual": 0.1263
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1341,8 +1399,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 4.527,
-        "estimated_tokens": 713,
+        "latency_ms": 8.298,
+        "estimated_tokens": 792,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -1395,9 +1453,10 @@
         "strategy": "auto",
         "routed_intent": "hybrid",
         "weights": {
-          "tree": 0.3415,
-          "graph": 0.3415,
-          "visual": 0.3171
+          "tree": 0.2553,
+          "graph": 0.2553,
+          "hippo": 0.234,
+          "visual": 0.2553
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1406,8 +1465,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 4.3,
-        "estimated_tokens": 786,
+        "latency_ms": 7.907,
+        "estimated_tokens": 871,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -1425,20 +1484,6 @@
           },
           {
             "citation_id": "C2",
-            "doc_id": "platform_architecture_spec",
-            "page_number": 2,
-            "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 1. Control Plane Overview > 1.2 Identity and Token Verification",
-            "visual_region_id": null,
-            "graph_path": [
-              "ACT-408-2",
-              "[RELATED_TO]",
-              "Auth-Token-Service",
-              "[OWNED_BY]",
-              "Identity-Core-Squad"
-            ]
-          },
-          {
-            "citation_id": "C3",
             "doc_id": "incident_postmortem_inc_408",
             "page_number": 2,
             "section_breadcrumb": "Postmortem Report: Incident INC-408 (EU-Central Auth Degradation) > 2. Impacted Services and Mitigation > 2.2 Remediation and Long-Term Fixes > 2.2.1 Follow-Up Action Items",
@@ -1450,6 +1495,20 @@
               "[MITIGATED_BY]",
               "INC-408"
             ]
+          },
+          {
+            "citation_id": "C3",
+            "doc_id": "platform_architecture_spec",
+            "page_number": 2,
+            "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 1. Control Plane Overview > 1.2 Identity and Token Verification",
+            "visual_region_id": null,
+            "graph_path": [
+              "ACT-408-2",
+              "[RELATED_TO]",
+              "Auth-Token-Service",
+              "[OWNED_BY]",
+              "Identity-Core-Squad"
+            ]
           }
         ]
       },
@@ -1460,9 +1519,10 @@
         "strategy": "auto",
         "routed_intent": "visual_layout",
         "weights": {
-          "tree": 0.2059,
-          "graph": 0.2059,
-          "visual": 0.5882
+          "tree": 0.1622,
+          "graph": 0.1622,
+          "hippo": 0.1486,
+          "visual": 0.527
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1471,11 +1531,23 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 3.246,
-        "estimated_tokens": 910,
+        "latency_ms": 6.28,
+        "estimated_tokens": 1109,
         "top_citations": [
           {
             "citation_id": "C1",
+            "doc_id": "platform_architecture_spec",
+            "page_number": 3,
+            "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 3. Regional SLA Targets and Capacity Table",
+            "visual_region_id": null,
+            "graph_path": [
+              "US-East",
+              "[RELATED_TO]",
+              "EU-Central"
+            ]
+          },
+          {
+            "citation_id": "C2",
             "doc_id": "platform_architecture_spec",
             "page_number": 3,
             "section_breadcrumb": "Page 3 > Table 1 (Page 3)",
@@ -1483,24 +1555,16 @@
             "graph_path": []
           },
           {
-            "citation_id": "C2",
-            "doc_id": "incident_postmortem_inc_408",
+            "citation_id": "C3",
+            "doc_id": "platform_architecture_spec",
             "page_number": 1,
-            "section_breadcrumb": "Postmortem Report: Incident INC-408 (EU-Central Auth Degradation) > 2. Impacted Services and Mitigation > 2.1 Downstream Blast Radius",
+            "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 1. Control Plane Overview",
             "visual_region_id": null,
             "graph_path": [
-              "INC-408",
-              "[IMPACTS]",
+              "US-East",
+              "[RELATED_TO]",
               "EU-Central"
             ]
-          },
-          {
-            "citation_id": "C3",
-            "doc_id": "incident_postmortem_inc_408",
-            "page_number": 2,
-            "section_breadcrumb": "Page 2 > Table 1 (Page 2)",
-            "visual_region_id": "incident_postmortem_inc_408-p2-table-1",
-            "graph_path": []
           }
         ]
       },
@@ -1511,9 +1575,10 @@
         "strategy": "auto",
         "routed_intent": "visual_layout",
         "weights": {
-          "tree": 0.2059,
-          "graph": 0.2059,
-          "visual": 0.5882
+          "tree": 0.1622,
+          "graph": 0.1622,
+          "hippo": 0.1486,
+          "visual": 0.527
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1522,8 +1587,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 4.196,
-        "estimated_tokens": 982,
+        "latency_ms": 7.094,
+        "estimated_tokens": 873,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -1535,14 +1600,6 @@
           },
           {
             "citation_id": "C2",
-            "doc_id": "q3_operations_report",
-            "page_number": 2,
-            "section_breadcrumb": "Page 2 > Quarterly Inference Throughput vs Tail Latency Trend",
-            "visual_region_id": "q3_ops-p2-chart-1",
-            "graph_path": []
-          },
-          {
-            "citation_id": "C3",
             "doc_id": "q3_operations_report",
             "page_number": 1,
             "section_breadcrumb": "Executive Summary > Reliability Highlights",
@@ -1556,6 +1613,16 @@
               "[DEPENDS_ON]",
               "Auth-Token-Service"
             ]
+          },
+          {
+            "citation_id": "C3",
+            "doc_id": "q3_operations_report",
+            "page_number": 1,
+            "section_breadcrumb": "Executive Summary",
+            "visual_region_id": null,
+            "graph_path": [
+              "GPU"
+            ]
           }
         ]
       },
@@ -1566,9 +1633,10 @@
         "strategy": "auto",
         "routed_intent": "visual_layout",
         "weights": {
-          "tree": 0.2059,
-          "graph": 0.2059,
-          "visual": 0.5882
+          "tree": 0.1622,
+          "graph": 0.1622,
+          "hippo": 0.1486,
+          "visual": 0.527
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1577,8 +1645,8 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 3.438,
-        "estimated_tokens": 864,
+        "latency_ms": 5.927,
+        "estimated_tokens": 672,
         "top_citations": [
           {
             "citation_id": "C1",
@@ -1592,17 +1660,19 @@
             "citation_id": "C2",
             "doc_id": "q3_operations_report",
             "page_number": 2,
-            "section_breadcrumb": "Page 2 > Cluster Latency & Monthly Cost Matrix (Q3 2026)",
-            "visual_region_id": "q3_ops-p2-table-1",
+            "section_breadcrumb": "Observability Telemetry & Inference Cost Breakdown",
+            "visual_region_id": null,
             "graph_path": []
           },
           {
             "citation_id": "C3",
-            "doc_id": "incident_postmortem_inc_408",
-            "page_number": 2,
-            "section_breadcrumb": "Page 2 > Table 1 (Page 2)",
-            "visual_region_id": "incident_postmortem_inc_408-p2-table-1",
-            "graph_path": []
+            "doc_id": "q3_operations_report",
+            "page_number": 1,
+            "section_breadcrumb": "Executive Summary",
+            "visual_region_id": null,
+            "graph_path": [
+              "GPU"
+            ]
           }
         ]
       },
@@ -1613,9 +1683,10 @@
         "strategy": "auto",
         "routed_intent": "visual_layout",
         "weights": {
-          "tree": 0.2059,
-          "graph": 0.2059,
-          "visual": 0.5882
+          "tree": 0.1622,
+          "graph": 0.1622,
+          "hippo": 0.1486,
+          "visual": 0.527
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1624,19 +1695,11 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 3.082,
-        "estimated_tokens": 816,
+        "latency_ms": 5.424,
+        "estimated_tokens": 838,
         "top_citations": [
           {
             "citation_id": "C1",
-            "doc_id": "q3_operations_report",
-            "page_number": 1,
-            "section_breadcrumb": "Page 1 > Q3 Regional Availability & Spend Callout",
-            "visual_region_id": "q3_ops-p1-col-1",
-            "graph_path": []
-          },
-          {
-            "citation_id": "C2",
             "doc_id": "q3_operations_report",
             "page_number": 1,
             "section_breadcrumb": "Executive Summary > Reliability Highlights",
@@ -1648,12 +1711,24 @@
             ]
           },
           {
-            "citation_id": "C3",
+            "citation_id": "C2",
             "doc_id": "q3_operations_report",
-            "page_number": 2,
-            "section_breadcrumb": "Page 2 > Cluster Latency & Monthly Cost Matrix (Q3 2026)",
-            "visual_region_id": "q3_ops-p2-table-1",
+            "page_number": 1,
+            "section_breadcrumb": "Page 1 > Q3 Regional Availability & Spend Callout",
+            "visual_region_id": "q3_ops-p1-col-1",
             "graph_path": []
+          },
+          {
+            "citation_id": "C3",
+            "doc_id": "platform_architecture_spec",
+            "page_number": 1,
+            "section_breadcrumb": "Nimbus Cloud Platform Architecture Specification v4.2 > 1. Control Plane Overview",
+            "visual_region_id": null,
+            "graph_path": [
+              "US-East",
+              "[RELATED_TO]",
+              "EU-Central"
+            ]
           }
         ]
       },
@@ -1664,9 +1739,10 @@
         "strategy": "auto",
         "routed_intent": "visual_layout",
         "weights": {
-          "tree": 0.28,
-          "graph": 0.28,
-          "visual": 0.44
+          "tree": 0.2143,
+          "graph": 0.2143,
+          "hippo": 0.1964,
+          "visual": 0.375
         },
         "hit_at_k": 1.0,
         "recall_at_k": 1.0,
@@ -1675,25 +1751,11 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 3.936,
-        "estimated_tokens": 826,
+        "latency_ms": 6.974,
+        "estimated_tokens": 837,
         "top_citations": [
           {
             "citation_id": "C1",
-            "doc_id": "security_compliance_matrix",
-            "page_number": 1,
-            "section_breadcrumb": "Cryptographic Key Management Policy",
-            "visual_region_id": null,
-            "graph_path": [
-              "Auth-Token-Service",
-              "[GOVERNED_BY]",
-              "SOC2-CC6.1",
-              "[GOVERNED_BY]",
-              "Vault-KMS"
-            ]
-          },
-          {
-            "citation_id": "C2",
             "doc_id": "security_compliance_matrix",
             "page_number": 1,
             "section_breadcrumb": "Cryptographic Key Management Policy > Service Compliance Scope",
@@ -1709,12 +1771,28 @@
             ]
           },
           {
+            "citation_id": "C2",
+            "doc_id": "security_compliance_matrix",
+            "page_number": 1,
+            "section_breadcrumb": "Cryptographic Key Management Policy",
+            "visual_region_id": null,
+            "graph_path": [
+              "Auth-Token-Service",
+              "[GOVERNED_BY]",
+              "SOC2-CC6.1",
+              "[GOVERNED_BY]",
+              "Vault-KMS"
+            ]
+          },
+          {
             "citation_id": "C3",
             "doc_id": "security_compliance_matrix",
             "page_number": 2,
-            "section_breadcrumb": "Page 2 > SOC2 Control Ownership & Audit Status Table",
-            "visual_region_id": "sec_matrix-p2-table-1",
-            "graph_path": []
+            "section_breadcrumb": "Audit Control Verification Matrix",
+            "visual_region_id": null,
+            "graph_path": [
+              "SOC2"
+            ]
           }
         ]
       }
