@@ -21,7 +21,10 @@
     <svg id="kg-svg" viewBox="0 0 700 460" style="width:100%;background:#090f1c;border:1px solid #1e2d4a;border-radius:8px;"></svg>
   </article>
   <article class="card">
-    <h2>Relation Edges</h2>
+    <div class="eval-header">
+      <h2>Relation Edges</h2>
+      <a href="/api/graph/mermaid?entity={{ entity_query|urlencode }}&hops={{ hops }}" target="_blank"><button type="button">Mermaid Export</button></a>
+    </div>
     <ul class="path-list">
       {% for edge in subgraph.edges %}
       <li><code>{{ edge.source }} --[{{ edge.relation }}]--> {{ edge.target }}</code> <span class="muted">({{ edge.doc_id }} p.{{ edge.page_number }})</span></li>
