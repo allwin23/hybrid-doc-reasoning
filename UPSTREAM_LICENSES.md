@@ -39,3 +39,13 @@ This project references and adapts architectural patterns from three open-source
   - Upstream targets Kubernetes + Azure Blob Storage + Qdrant + CUDA 12.9 vLLM sidecars (`torch==2.13.0`, `colpali-engine==0.3.18`, `vllm==0.32.0+cu129`).
   - On CPU-only developer/evaluation machines (like this environment without `nvidia-smi`), the GPU sidecar cannot run directly.
   - **v1 Adaptation:** `src/retrieval_engine/adapters/visual_adapter.py` implements page-level layout parsing & visual page rendering (generating PNG page thumbnails with Pillow for PDF/Markdown/structured pages, extracting tables, charts/figures, and multi-column visual regions with bounding boxes `bbox`), plus late-interaction MaxSim patch/row/column scoring locally on CPU and an optional HTTP hook (`COLPALI_INFERENCE_ENDPOINT` / `QDRANT_ENDPOINT`) matching upstream's contract.
+
+## 4. OSU-NLP-Group / HippoRAG
+- **Repository:** https://github.com/OSU-NLP-Group/HippoRAG
+- **License:** MIT License (`Copyright (c) 2025 OSU Natural Language Processing`)
+- **Key Inspected Entrypoints:**
+  - `src/hipporag/HippoRAG.py` (`graph_search_with_fact_entities`, `rerank_facts`, `run_ppr`)
+  - `src/hipporag/information_extraction/` & `src/hipporag/embedding_store.py`
+- **Runtime & Gap Notes:**
+  - Upstream relies on OpenAI / vLLM OpenIE triple extraction, `python-igraph` Personalized PageRank (`personalized_pagerank` with `damping=0.5`), and dense passage/fact vector stores.
+  - **v1 Adaptation:** `src/retrieval_engine/adapters/hippo_adapter.py` implements HippoRAG's hippocampal associative memory graph over `NetworkX` (bipartite `entity <-> passage` links, OpenIE triple `entity <-> entity` edges, hub-dampened phrase linking `score / degree`, dense passage priors `passage_node_weight=0.05`, and Personalized PageRank `nx.pagerank` propagation) locally on CPU with zero required external API keys.

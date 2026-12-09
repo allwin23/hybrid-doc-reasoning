@@ -19,3 +19,4 @@ clone_or_skip() {
 clone_or_skip "PageIndex" "https://github.com/VectifyAI/PageIndex.git"
 clone_or_skip "LightRAG" "https://github.com/HKUDS/LightRAG.git"
 clone_or_skip "multi-modal-rag-with-colpali" "https://github.com/microsoft/multi-modal-rag-with-colpali.git"
+clone_or_skip "HippoRAG" "https://github.com/OSU-NLP-Group/HippoRAG.git"
