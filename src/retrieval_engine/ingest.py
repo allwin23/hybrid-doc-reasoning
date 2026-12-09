@@ -161,6 +161,10 @@ def _ingest_structured_json(src: Path) -> DocumentRecord:
             entities.extend(ext_ents)
             edges.extend(ext_edges)
 
+    t_ents, t_edges = _extract_graph_from_visual_tables(doc_id, visual_regions)
+    entities.extend(t_ents)
+    edges.extend(t_edges)
+
     return DocumentRecord(
         doc_id=doc_id,
         title=title,
@@ -204,6 +208,10 @@ def _ingest_markdown(src: Path) -> DocumentRecord:
             )
             entities.extend(ext_ents)
             edges.extend(ext_edges)
+
+    t_ents, t_edges = _extract_graph_from_visual_tables(doc_id, visual_regions)
+    entities.extend(t_ents)
+    edges.extend(t_edges)
 
     return DocumentRecord(
         doc_id=doc_id,
@@ -264,6 +272,10 @@ def _ingest_pdf(src: Path) -> DocumentRecord:
             )
             entities.extend(ext_ents)
             edges.extend(ext_edges)
+
+    t_ents, t_edges = _extract_graph_from_visual_tables(doc_id, visual_regions)
+    entities.extend(t_ents)
+    edges.extend(t_edges)
 
     return DocumentRecord(
         doc_id=doc_id,
@@ -353,6 +365,56 @@ def _extract_markdown_visuals(doc_id: str, page_num: int, page_text: str) -> lis
             )
         )
     return regions
+
+
+def _extract_graph_from_visual_tables(
+    doc_id: str, visual_regions: list[VisualRegion]
+) -> tuple[list[GraphEntity], list[GraphEdge]]:
+    """Link named entities across table rows into the KG with exact table-region provenance."""
+    entities: list[GraphEntity] = []
+    edges: list[GraphEdge] = []
+    seen_ent: set[str] = set()
+    for vr in visual_regions:
+        if vr.region_type != "table" or not vr.rows:
+            continue
+        for row in vr.rows:
+            ent_cells = [
+                c.strip()
+                for c in row
+                if c.strip() and re.match(r"^[A-Z][A-Za-z0-9._-]+(?:[-_][A-Za-z0-9._-]+)+$", c.strip())
+            ]
+            for cell in ent_cells:
+                if cell not in seen_ent:
+                    seen_ent.add(cell)
+                    entities.append(
+                        GraphEntity(
+                            entity_id=f"{doc_id}:tbl-ent:{cell.lower()}",
+                            name=cell,
+                            entity_type="TableEntity",
+                            description=f"{vr.title}: {' | '.join(row)}",
+                            doc_id=doc_id,
+                            page_number=vr.page_number,
+                            section_id="",
+                            section_breadcrumb=f"Page {vr.page_number} > {vr.title}",
+                        )
+                    )
+            if len(ent_cells) >= 2:
+                src = ent_cells[0]
+                for tgt in ent_cells[1:]:
+                    if src != tgt:
+                        edges.append(
+                            GraphEdge(
+                                source=src,
+                                target=tgt,
+                                relation="TABLE_LINK",
+                                weight=1.1,
+                                evidence=f"{vr.title}: {' | '.join(row)}",
+                                doc_id=doc_id,
+                                page_number=vr.page_number,
+                                section_id="",
+                            )
+                        )
+    return entities, edges
 
 
 def _attach_section_ids_to_pages(tree, pages: list[PageContent]) -> None:

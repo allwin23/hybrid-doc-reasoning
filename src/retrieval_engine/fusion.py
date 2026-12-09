@@ -140,8 +140,9 @@ def synthesize_answer(
 
     for cit in citations:
         best_fact = _select_best_fact(cit.excerpt, q_tokens)
-        norm = re.sub(r"\s+", " ", best_fact.lower()).strip()
-        if norm in used_facts:
+        stripped_for_dedup = re.sub(r"^\[[^\]]+\]\s*", "", best_fact).strip()
+        norm = re.sub(r"\s+", " ", stripped_for_dedup.lower()).strip()
+        if not norm or norm in used_facts:
             continue
         used_facts.add(norm)
         loc_parts = [f"{cit.doc_id} p.{cit.page_number}"]

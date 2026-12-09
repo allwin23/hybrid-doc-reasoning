@@ -4,8 +4,8 @@ from pathlib import Path
 
 from retrieval_engine.config import Settings
 from retrieval_engine.engine import HybridRetrievalEngine
-from retrieval_engine.fusion import build_citations, fuse_evidence
-from retrieval_engine.models import EvidenceItem
+from retrieval_engine.fusion import build_citations, fuse_evidence, synthesize_answer
+from retrieval_engine.models import Citation, EvidenceItem
 from retrieval_engine.router import QueryRouter
 
 
@@ -79,3 +79,28 @@ def test_end_to_end_query_attaches_inline_citations(tmp_path: Path) -> None:
     assert "[C1]" in resp.answer
     assert resp.citations
     assert resp.latency.total_ms > 0
+
+
+def test_synthesize_answer_deduplicates_tagged_facts() -> None:
+    cits = [
+        Citation(
+            citation_id="C1",
+            doc_id="doc1",
+            doc_title="Spec",
+            page_number=1,
+            section_breadcrumb="1.1 Auth",
+            excerpt="[1.1 Auth] Auth-Token-Service validates JWT signatures.",
+            strategy="tree",
+        ),
+        Citation(
+            citation_id="C2",
+            doc_id="doc1",
+            doc_title="Spec",
+            page_number=1,
+            section_breadcrumb="1.1 Auth",
+            excerpt="[HippoRAG PPR] Auth-Token-Service validates JWT signatures.",
+            strategy="hippo",
+        ),
+    ]
+    ans, _ = synthesize_answer("How are JWT signatures validated?", cits)
+    assert ans.count("Auth-Token-Service validates JWT signatures.") == 1

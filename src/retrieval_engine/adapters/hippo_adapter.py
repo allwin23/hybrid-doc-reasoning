@@ -204,26 +204,31 @@ class HippoRAGRetrieverAdapter(BaseRetrieverAdapter):
         if self._facts:
             scored_facts: list[tuple[float, dict[str, Any]]] = []
             for fact in self._facts:
-                lex = lexical_overlap_score(q_tokens, fact["tokens"], self._idf)
+                triple_toks = tokenize(f"{fact['source']} {fact['relation'].replace('_', ' ')} {fact['target']}")
+                triple_lex = lexical_overlap_score(q_tokens, triple_toks, self._idf)
+                ev_lex = lexical_overlap_score(q_tokens, fact["tokens"], self._idf)
                 sem = max(0.0, cosine_similarity(q_vec, fact["vec"]))
+                entity_anchor = 0.22 if (
+                    fact["source"].lower() in q_lower or fact["target"].lower() in q_lower
+                ) else 0.0
                 rel_bonus = 0.0
-                if lex > 0.10:
+                if ev_lex > 0.10:
                     if (
                         (fact["relation"] == "OWNED_BY" and any(k in q_lower for k in ("team", "own", "owner", "squad")))
                         or (fact["relation"] in ("ENFORCED_BY", "GOVERNED_BY") and any(k in q_lower for k in ("enforce", "govern", "soc2", "policy")))
                         or (fact["relation"] == "MITIGATED_BY" and any(k in q_lower for k in ("mitigat", "fix", "remediat")))
                     ):
-                        rel_bonus = 0.35
-                f_score = 0.65 * lex + 0.35 * sem + rel_bonus
+                        rel_bonus = 0.45
+                f_score = 0.45 * triple_lex + 0.25 * ev_lex + 0.30 * sem + entity_anchor + rel_bonus
                 scored_facts.append((f_score, fact))
             scored_facts.sort(key=lambda item: item[0], reverse=True)
             for f_score, fact in scored_facts[: self.linking_top_k]:
                 if f_score <= 0.05:
                     continue
                 top_facts_for_log.append(fact)
-                for ek in (fact["src_key"], fact["tgt_key"]):
+                for ek, role_mult in ((fact["src_key"], 1.0), (fact["tgt_key"], 1.35 if rel_bonus > 0 else 1.0)):
                     degree = max(1, len(self._ent_to_passages.get(ek, set())))
-                    phrase_accum[ek].append(f_score / degree)
+                    phrase_accum[ek].append((f_score * role_mult) / (degree**0.5))
 
         # 2. Dense passage retrieval priors
         passage_scores: dict[str, float] = {}

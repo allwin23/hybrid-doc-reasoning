@@ -37,6 +37,15 @@ def test_ingest_structured_json_preserves_tables_and_charts(tmp_path: Path) -> N
     assert {"multi_column", "table", "chart"}.issubset(region_types)
 
 
+def test_ingest_extracts_table_row_graph_edges(tmp_path: Path) -> None:
+    doc = ingest_file(
+        Path("fixtures/docs/security_compliance_matrix.json"),
+        pages_dir=tmp_path / "pages",
+    )
+    table_edges = [(e.source, e.relation, e.target) for e in doc.edges if e.relation == "TABLE_LINK"]
+    assert ("SOC2-CC7.2", "TABLE_LINK", "Sentinel-Watchdog") in table_edges
+
+
 def test_engine_persistence_roundtrip(tmp_path: Path) -> None:
     settings = Settings.from_env(data_dir=tmp_path / "store")
     engine = HybridRetrievalEngine(settings=settings, load_existing=False)
