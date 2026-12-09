@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from django.conf import settings as django_settings
-from django.db import close_old_connections, transaction
+from django.db import OperationalError, close_old_connections, transaction
 from django.utils import timezone
 
 from evals.runner import run_evaluation
@@ -194,8 +194,19 @@ def ingest_and_sync(paths: list[str | Path], collection: str = "default") -> lis
         raise
 
 
+def _update_job_with_retry(job_id: str, **fields: Any) -> None:
+    for attempt in range(8):
+        try:
+            IngestionJob.objects.filter(job_id=job_id).update(**fields)
+            return
+        except OperationalError:
+            if attempt == 7:
+                raise
+            time.sleep(0.05 * (attempt + 1))
+
+
 def enqueue_async_ingest(paths: list[str | Path], collection: str = "default") -> IngestionJob:
-    """Create a pending IngestionJob and run ingestion in a background worker thread."""
+    """Create a pending IngestionJob and start background worker after transaction commit."""
     job_id = uuid.uuid4().hex[:12]
     job = IngestionJob.objects.create(
         job_id=job_id,
@@ -207,19 +218,28 @@ def enqueue_async_ingest(paths: list[str | Path], collection: str = "default") -
     def _worker() -> None:
         close_old_connections()
         t0 = time.perf_counter()
-        IngestionJob.objects.filter(job_id=job_id).update(status="running")
+        _update_job_with_retry(job_id, status="running")
         try:
             engine = get_engine()
             docs = engine.ingest_paths(paths, persist=True, collection=collection or "default")
-            sync_documents_to_db(docs)
-            IngestionJob.objects.filter(job_id=job_id).update(
+            for attempt in range(8):
+                try:
+                    sync_documents_to_db(docs)
+                    break
+                except OperationalError:
+                    if attempt == 7:
+                        raise
+                    time.sleep(0.05 * (attempt + 1))
+            _update_job_with_retry(
+                job_id,
                 status="completed",
                 document_count=len(docs),
                 duration_ms=round((time.perf_counter() - t0) * 1000.0, 2),
                 finished_at=timezone.now(),
             )
         except Exception as exc:
-            IngestionJob.objects.filter(job_id=job_id).update(
+            _update_job_with_retry(
+                job_id,
                 status="failed",
                 error_message=str(exc),
                 duration_ms=round((time.perf_counter() - t0) * 1000.0, 2),
@@ -228,7 +248,8 @@ def enqueue_async_ingest(paths: list[str | Path], collection: str = "default") -
         finally:
             close_old_connections()
 
-    threading.Thread(target=_worker, daemon=True).start()
+    worker_thread = threading.Thread(target=_worker, daemon=True)
+    transaction.on_commit(worker_thread.start)
     return job
 
 
