@@ -29,7 +29,7 @@ _PAGE_MARKER_RE = re.compile(r"<!--\s*page:\s*(\d+)\s*-->", re.I)
 _CHART_BLOCK_RE = re.compile(r"```chart\s*\n(.*?)```", re.DOTALL | re.I)
 
 
-def ingest_file(path: str | Path, pages_dir: Path | None = None) -> DocumentRecord:
+def ingest_file(path: str | Path, pages_dir: Path | None = None, collection: str = "default") -> DocumentRecord:
     """Ingest a `.json`, `.md`, `.txt`, or `.pdf` document into a unified DocumentRecord."""
     src = Path(path)
     suffix = src.suffix.lower()
@@ -42,6 +42,7 @@ def ingest_file(path: str | Path, pages_dir: Path | None = None) -> DocumentReco
     else:
         raise ValueError(f"Unsupported document format: {suffix}")
 
+    doc.collection = collection or "default"
     if pages_dir is not None:
         pages_dir.mkdir(parents=True, exist_ok=True)
         _render_document_pages(doc, pages_dir)

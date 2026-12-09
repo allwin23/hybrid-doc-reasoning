@@ -104,3 +104,21 @@ def test_synthesize_answer_deduplicates_tagged_facts() -> None:
     ]
     ans, _ = synthesize_answer("How are JWT signatures validated?", cits)
     assert ans.count("Auth-Token-Service validates JWT signatures.") == 1
+
+
+def test_collection_scoping_isolates_retrieval(tmp_path: Path) -> None:
+    sec_file = tmp_path / "sec_policy.md"
+    sec_file.write_text("# Security\nVault-KMS rotates keys every 90 days.\n", encoding="utf-8")
+    ops_file = tmp_path / "ops_note.md"
+    ops_file.write_text("# Ops\nEdge-Router-EU routes EU traffic.\n", encoding="utf-8")
+
+    engine = HybridRetrievalEngine(settings=Settings.from_env(data_dir=tmp_path / "store"), load_existing=False)
+    engine.ingest_paths([sec_file], persist=False, collection="security")
+    engine.ingest_paths([ops_file], persist=False, collection="operations")
+
+    sec_resp = engine.query("How often does Vault-KMS rotate keys?", collection="security")
+    assert not sec_resp.abstained
+    assert all(c.doc_id == "sec_policy" for c in sec_resp.citations)
+
+    cross_resp = engine.query("How often does Vault-KMS rotate keys?", collection="operations")
+    assert cross_resp.abstained is True

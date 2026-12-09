@@ -51,8 +51,13 @@ class HybridRetrievalEngine:
         if load_existing and self.settings.index_file.exists():
             self.load()
 
-    def ingest_paths(self, paths: list[str | Path], persist: bool = True) -> list[DocumentRecord]:
-        """Ingest one or more files (or directories of docs) and rebuild all four indexes."""
+    def ingest_paths(
+        self,
+        paths: list[str | Path],
+        persist: bool = True,
+        collection: str = "default",
+    ) -> list[DocumentRecord]:
+        """Ingest one or more files (or directories of docs) and rebuild all indexes."""
         resolved_files: list[Path] = []
         for raw in paths:
             p = Path(raw)
@@ -67,7 +72,7 @@ class HybridRetrievalEngine:
 
         ingested: list[DocumentRecord] = []
         for fpath in resolved_files:
-            doc = ingest_file(fpath, pages_dir=self.settings.pages_dir)
+            doc = ingest_file(fpath, pages_dir=self.settings.pages_dir, collection=collection)
             self.documents[doc.doc_id] = doc
             ingested.append(doc)
 
@@ -120,8 +125,23 @@ class HybridRetrievalEngine:
         query_text: str,
         strategy: StrategyName = "auto",
         top_k: int = 5,
+        collection: str | None = None,
     ) -> QueryResponse:
         t_start = time.perf_counter()
+
+        # When collection filter is active, scope adapters strictly to matching documents
+        if collection:
+            scoped_docs = {
+                doc_id: doc for doc_id, doc in self.documents.items() if doc.collection == collection
+            }
+            tree_ad, graph_ad, hippo_ad, visual_ad, base_ad = self._build_scoped_adapters(list(scoped_docs.values()))
+        else:
+            scoped_docs = self.documents
+            tree_ad = self.tree_adapter
+            graph_ad = self.graph_adapter
+            hippo_ad = self.hippo_adapter
+            visual_ad = self.visual_adapter
+            base_ad = self.baseline_adapter
 
         t0 = time.perf_counter()
         routing = self.router.route(query_text, strategy_override=strategy)
@@ -132,24 +152,24 @@ class HybridRetrievalEngine:
 
         if "baseline" in routing.active_strategies:
             tb = time.perf_counter()
-            ranked_lists["baseline"] = self.baseline_adapter.retrieve(query_text, top_k=top_k)
+            ranked_lists["baseline"] = base_ad.retrieve(query_text, top_k=top_k)
             baseline_ms = (time.perf_counter() - tb) * 1000.0
         else:
             if routing.weights.get("tree", 0.0) > 0:
                 tt = time.perf_counter()
-                ranked_lists["tree"] = self.tree_adapter.retrieve(query_text, top_k=max(top_k, 5))
+                ranked_lists["tree"] = tree_ad.retrieve(query_text, top_k=max(top_k, 5))
                 tree_ms = (time.perf_counter() - tt) * 1000.0
             if routing.weights.get("graph", 0.0) > 0:
                 tg = time.perf_counter()
-                ranked_lists["graph"] = self.graph_adapter.retrieve(query_text, top_k=max(top_k, 5))
+                ranked_lists["graph"] = graph_ad.retrieve(query_text, top_k=max(top_k, 5))
                 graph_ms = (time.perf_counter() - tg) * 1000.0
             if routing.weights.get("hippo", 0.0) > 0:
                 th = time.perf_counter()
-                ranked_lists["hippo"] = self.hippo_adapter.retrieve(query_text, top_k=max(top_k, 5))
+                ranked_lists["hippo"] = hippo_ad.retrieve(query_text, top_k=max(top_k, 5))
                 hippo_ms = (time.perf_counter() - th) * 1000.0
             if routing.weights.get("visual", 0.0) > 0:
                 tv = time.perf_counter()
-                ranked_lists["visual"] = self.visual_adapter.retrieve(query_text, top_k=max(top_k, 5))
+                ranked_lists["visual"] = visual_ad.retrieve(query_text, top_k=max(top_k, 5))
                 visual_ms = (time.perf_counter() - tv) * 1000.0
 
         tf = time.perf_counter()
@@ -180,7 +200,7 @@ class HybridRetrievalEngine:
                 "(abstained to prevent ungrounded claims)."
             )
             est_tokens = len(query_text.split()) + len(answer.split())
-            verification = verify_citations(answer, citations, self.documents)
+            verification = verify_citations(answer, citations, scoped_docs)
         else:
             citations = build_citations(fused, max_citations=top_k)
             answer, est_tokens = synthesize_answer(
@@ -191,7 +211,7 @@ class HybridRetrievalEngine:
                 openai_base_url=self.settings.openai_base_url,
                 openai_model=self.settings.openai_model,
             )
-            verification = verify_citations(answer, citations, self.documents)
+            verification = verify_citations(answer, citations, scoped_docs)
         synthesis_ms = (time.perf_counter() - ts) * 1000.0
         total_ms = (time.perf_counter() - t_start) * 1000.0
 
@@ -253,9 +273,33 @@ class HybridRetrievalEngine:
             estimated_tokens=est_tokens,
         )
 
+    def _build_scoped_adapters(
+        self, docs: list[DocumentRecord]
+    ) -> tuple[
+        TreeRetrieverAdapter,
+        GraphRetrieverAdapter,
+        HippoRAGRetrieverAdapter,
+        VisualRetrieverAdapter,
+        BaselineChunkRetriever,
+    ]:
+        t = TreeRetrieverAdapter()
+        g = GraphRetrieverAdapter()
+        h = HippoRAGRetrieverAdapter()
+        v = VisualRetrieverAdapter(
+            colpali_endpoint=self.settings.colpali_inference_endpoint,
+            qdrant_endpoint=self.settings.qdrant_endpoint,
+            qdrant_collection=self.settings.qdrant_collection_name,
+        )
+        b = BaselineChunkRetriever()
+        for ad in (t, g, h, v, b):
+            ad.index(docs)
+        return t, g, h, v, b
+
     def stats(self) -> dict:
+        collections = sorted({d.collection for d in self.documents.values()})
         return {
             "documents": len(self.documents),
+            "collections": collections,
             "pages": sum(d.page_count for d in self.documents.values()),
             "visual_regions": sum(len(d.visual_regions) for d in self.documents.values()),
             "graph_nodes": self.graph_adapter.graph.number_of_nodes(),
@@ -273,6 +317,7 @@ def main() -> None:
 
     p_ingest = sub.add_parser("ingest", help="Ingest documents or directories")
     p_ingest.add_argument("paths", nargs="+", help="Files or directories to ingest")
+    p_ingest.add_argument("--collection", default="default", help="Target workspace collection")
 
     p_query = sub.add_parser("query", help="Run a retrieval query")
     p_query.add_argument("question", help="Question to answer")
@@ -282,6 +327,7 @@ def main() -> None:
         choices=["auto", "tree", "graph", "hippo", "visual", "hybrid", "baseline"],
     )
     p_query.add_argument("--top-k", type=int, default=5)
+    p_query.add_argument("--collection", default=None, help="Restrict search to a workspace collection")
 
     sub.add_parser("stats", help="Print corpus index stats")
 
@@ -290,10 +336,10 @@ def main() -> None:
     engine = HybridRetrievalEngine(settings=settings)
 
     if args.command == "ingest":
-        docs = engine.ingest_paths(args.paths)
+        docs = engine.ingest_paths(args.paths, collection=args.collection)
         print(json.dumps({"ingested": [d.doc_id for d in docs], "stats": engine.stats()}, indent=2))
     elif args.command == "query":
-        resp = engine.query(args.question, strategy=args.strategy, top_k=args.top_k)
+        resp = engine.query(args.question, strategy=args.strategy, top_k=args.top_k, collection=args.collection)
         print(resp.model_dump_json(indent=2))
     elif args.command == "stats":
         print(json.dumps(engine.stats(), indent=2))
