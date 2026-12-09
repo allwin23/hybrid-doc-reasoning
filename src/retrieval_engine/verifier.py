@@ -28,6 +28,14 @@ def verify_citations(
     items: list[CitationVerificationItem] = []
     verified_count = 0
 
+    # Build undirected edge pair set across corpus for graph_path verification
+    known_edge_pairs: set[tuple[str, str]] = set()
+    for d in documents.values():
+        for edge in d.edges:
+            s, t = edge.source.lower(), edge.target.lower()
+            known_edge_pairs.add((s, t))
+            known_edge_pairs.add((t, s))
+
     for cit in citations:
         doc = documents.get(cit.doc_id)
         if doc is None:
@@ -40,6 +48,7 @@ def verify_citations(
                     page_in_bounds=False,
                     excerpt_overlap=0.0,
                     region_valid=False,
+                    graph_path_valid=False,
                     reason="Document not found in index.",
                 )
             )
@@ -66,6 +75,16 @@ def verify_citations(
                     region_tokens.update(tokenize(" ".join(row)))
                 page_tokens = page_tokens | region_tokens
 
+        graph_path_valid = True
+        if len(cit.graph_path) >= 3:
+            entities_in_path = [p for p in cit.graph_path if not (p.startswith("[") and p.endswith("]"))]
+            for a, b in zip(entities_in_path, entities_in_path[1:], strict=False):
+                if (a.lower(), b.lower()) not in known_edge_pairs:
+                    # Allow co-occurrence edges produced by HippoRAG on the same document
+                    if "[CO_OCCURS]" not in cit.graph_path:
+                        graph_path_valid = False
+                        break
+
         # Strip bracketed metadata prefix and graph edge arrow tokens before checking source overlap
         clean_excerpt = re.sub(r"^\[[^\]]+\]\s*", "", cit.excerpt)
         clean_excerpt = re.sub(r"--\[[^\]]+\]-->", " ", clean_excerpt)
@@ -80,7 +99,7 @@ def verify_citations(
         else:
             overlap = 0.0
 
-        is_verified = page_in_bounds and region_valid and overlap >= 0.45
+        is_verified = page_in_bounds and region_valid and graph_path_valid and overlap >= 0.45
         if is_verified:
             verified_count += 1
             reason = "Verified against indexed page and structured provenance."
@@ -88,6 +107,8 @@ def verify_citations(
             reason = f"Page {cit.page_number} out of bounds (1..{doc.page_count})."
         elif not region_valid:
             reason = f"Visual region `{cit.visual_region_id}` missing on page {cit.page_number}."
+        elif not graph_path_valid:
+            reason = "Graph path contains unverified entity edge."
         else:
             reason = f"Low source overlap ({overlap:.2f})."
 
@@ -100,6 +121,7 @@ def verify_citations(
                 page_in_bounds=page_in_bounds,
                 excerpt_overlap=round(overlap, 4),
                 region_valid=region_valid,
+                graph_path_valid=graph_path_valid,
                 reason=reason,
             )
         )

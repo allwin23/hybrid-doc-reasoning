@@ -164,6 +164,7 @@ class CitationVerificationItem(BaseModel):
     page_in_bounds: bool
     excerpt_overlap: float
     region_valid: bool
+    graph_path_valid: bool = True
     reason: str
 
 
