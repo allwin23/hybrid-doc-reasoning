@@ -1,0 +1,21 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_DEBUG: "false"
+      REQUIRE_API_KEY: "false"
+      RATE_LIMIT_RPM: "120"
+      RETRIEVAL_MODE: "local"
+      DATA_DIR: "/app/data/store"
+    volumes:
+      - hdr_data:/app/data/store
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  hdr_data:
