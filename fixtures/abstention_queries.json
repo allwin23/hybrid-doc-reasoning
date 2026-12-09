@@ -1,0 +1,26 @@
+[
+  {
+    "id": "abs-01",
+    "query": "What is the optimal sourdough fermentation temperature in Celsius?"
+  },
+  {
+    "id": "abs-02",
+    "query": "Who won the 2022 FIFA World Cup golden boot award?"
+  },
+  {
+    "id": "abs-03",
+    "query": "Which Kafka-Broker-Tokyo shard handles billing settlement for Antarctica-Zone?"
+  },
+  {
+    "id": "abs-04",
+    "query": "What is the orbital inclination of Mars Reconnaissance Orbiter?"
+  },
+  {
+    "id": "abs-05",
+    "query": "How many milligrams of vitamin C are in a naval orange?"
+  },
+  {
+    "id": "abs-06",
+    "query": "What is the warranty period for Quantum-Flux-Capacitor v9?"
+  }
+]

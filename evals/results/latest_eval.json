@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-09T15:50:20.039448+00:00",
+  "generated_at_utc": "2026-12-09T16:36:02.237247+00:00",
   "corpus_stats": {
     "documents": 4,
     "collections": [
@@ -11,6 +11,15 @@
     "graph_edges": 50,
     "hippo_nodes": 66,
     "hippo_edges": 139,
+    "cache": {
+      "size": 2,
+      "max_size": 128,
+      "corpus_version": 1,
+      "hits": 0,
+      "misses": 2,
+      "evictions": 0,
+      "hit_rate": 0.0
+    },
     "mode": "local"
   },
   "top_k": 5,
@@ -22,9 +31,9 @@
       "fact_coverage": 0.4259,
       "citation_accuracy": 0.2889,
       "verifier_grounding": 1.0,
-      "p50_latency_ms": 0.998,
-      "p95_latency_ms": 1.092,
-      "mean_latency_ms": 1.004,
+      "p50_latency_ms": 0.776,
+      "p95_latency_ms": 0.85,
+      "mean_latency_ms": 0.779,
       "avg_estimated_tokens": 559.7
     },
     "tree": {
@@ -34,9 +43,9 @@
       "fact_coverage": 0.7222,
       "citation_accuracy": 0.6778,
       "verifier_grounding": 1.0,
-      "p50_latency_ms": 1.623,
-      "p95_latency_ms": 1.749,
-      "mean_latency_ms": 1.623,
+      "p50_latency_ms": 1.318,
+      "p95_latency_ms": 1.419,
+      "mean_latency_ms": 1.313,
       "avg_estimated_tokens": 565.8
     },
     "graph": {
@@ -46,9 +55,9 @@
       "fact_coverage": 0.5972,
       "citation_accuracy": 0.5398,
       "verifier_grounding": 1.0,
-      "p50_latency_ms": 3.47,
-      "p95_latency_ms": 5.044,
-      "mean_latency_ms": 3.58,
+      "p50_latency_ms": 2.827,
+      "p95_latency_ms": 4.024,
+      "mean_latency_ms": 2.956,
       "avg_estimated_tokens": 395.1
     },
     "hippo": {
@@ -58,9 +67,9 @@
       "fact_coverage": 0.8056,
       "citation_accuracy": 0.75,
       "verifier_grounding": 1.0,
-      "p50_latency_ms": 2.785,
-      "p95_latency_ms": 3.032,
-      "mean_latency_ms": 2.795,
+      "p50_latency_ms": 2.784,
+      "p95_latency_ms": 2.998,
+      "mean_latency_ms": 2.772,
       "avg_estimated_tokens": 493.0
     },
     "visual": {
@@ -70,9 +79,9 @@
       "fact_coverage": 0.75,
       "citation_accuracy": 0.7019,
       "verifier_grounding": 1.0,
-      "p50_latency_ms": 1.914,
-      "p95_latency_ms": 2.452,
-      "mean_latency_ms": 1.989,
+      "p50_latency_ms": 1.519,
+      "p95_latency_ms": 1.594,
+      "mean_latency_ms": 1.512,
       "avg_estimated_tokens": 863.5
     },
     "hybrid": {
@@ -82,9 +91,9 @@
       "fact_coverage": 1.0,
       "citation_accuracy": 1.0,
       "verifier_grounding": 1.0,
-      "p50_latency_ms": 7.075,
-      "p95_latency_ms": 8.754,
-      "mean_latency_ms": 7.16,
+      "p50_latency_ms": 6.303,
+      "p95_latency_ms": 7.685,
+      "mean_latency_ms": 6.467,
       "avg_estimated_tokens": 792.2
     }
   },
@@ -97,9 +106,9 @@
         "fact_coverage": 0.0,
         "citation_accuracy": 0.0,
         "verifier_grounding": 1.0,
-        "p50_latency_ms": 0.998,
-        "p95_latency_ms": 1.119,
-        "mean_latency_ms": 1.033,
+        "p50_latency_ms": 0.781,
+        "p95_latency_ms": 0.855,
+        "mean_latency_ms": 0.794,
         "avg_estimated_tokens": 540.8
       },
       "hybrid": {
@@ -109,9 +118,9 @@
         "fact_coverage": 1.0,
         "citation_accuracy": 1.0,
         "verifier_grounding": 1.0,
-        "p50_latency_ms": 8.165,
-        "p95_latency_ms": 9.4,
-        "mean_latency_ms": 8.373,
+        "p50_latency_ms": 7.136,
+        "p95_latency_ms": 8.317,
+        "mean_latency_ms": 7.36,
         "avg_estimated_tokens": 758.2
       }
     },
@@ -123,9 +132,9 @@
         "fact_coverage": 0.5,
         "citation_accuracy": 0.5,
         "verifier_grounding": 1.0,
-        "p50_latency_ms": 0.966,
-        "p95_latency_ms": 1.022,
-        "mean_latency_ms": 0.942,
+        "p50_latency_ms": 0.754,
+        "p95_latency_ms": 0.788,
+        "mean_latency_ms": 0.73,
         "avg_estimated_tokens": 539.7
       },
       "hybrid": {
@@ -135,9 +144,9 @@
         "fact_coverage": 1.0,
         "citation_accuracy": 1.0,
         "verifier_grounding": 1.0,
-        "p50_latency_ms": 7.099,
-        "p95_latency_ms": 7.454,
-        "mean_latency_ms": 6.872,
+        "p50_latency_ms": 6.271,
+        "p95_latency_ms": 6.617,
+        "mean_latency_ms": 6.111,
         "avg_estimated_tokens": 760.0
       }
     },
@@ -149,9 +158,9 @@
         "fact_coverage": 0.4166,
         "citation_accuracy": 0.25,
         "verifier_grounding": 1.0,
-        "p50_latency_ms": 1.01,
-        "p95_latency_ms": 1.051,
-        "mean_latency_ms": 1.014,
+        "p50_latency_ms": 0.771,
+        "p95_latency_ms": 0.816,
+        "mean_latency_ms": 0.777,
         "avg_estimated_tokens": 587.8
       },
       "hybrid": {
@@ -161,9 +170,9 @@
         "fact_coverage": 1.0,
         "citation_accuracy": 1.0,
         "verifier_grounding": 1.0,
-        "p50_latency_ms": 7.171,
-        "p95_latency_ms": 8.111,
-        "mean_latency_ms": 7.166,
+        "p50_latency_ms": 6.502,
+        "p95_latency_ms": 7.247,
+        "mean_latency_ms": 6.447,
         "avg_estimated_tokens": 790.5
       }
     },
@@ -175,9 +184,9 @@
         "fact_coverage": 0.75,
         "citation_accuracy": 0.45,
         "verifier_grounding": 1.0,
-        "p50_latency_ms": 1.006,
-        "p95_latency_ms": 1.075,
-        "mean_latency_ms": 1.005,
+        "p50_latency_ms": 0.8,
+        "p95_latency_ms": 0.839,
+        "mean_latency_ms": 0.791,
         "avg_estimated_tokens": 566.8
       },
       "hybrid": {
@@ -187,9 +196,9 @@
         "fact_coverage": 1.0,
         "citation_accuracy": 1.0,
         "verifier_grounding": 1.0,
-        "p50_latency_ms": 6.237,
-        "p95_latency_ms": 6.818,
-        "mean_latency_ms": 6.289,
+        "p50_latency_ms": 5.907,
+        "p95_latency_ms": 6.308,
+        "mean_latency_ms": 5.913,
         "avg_estimated_tokens": 837.7
       }
     }
@@ -217,7 +226,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 1.028,
+        "latency_ms": 0.792,
         "estimated_tokens": 544,
         "top_citations": [
           {
@@ -267,7 +276,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.831,
+        "latency_ms": 0.645,
         "estimated_tokens": 529,
         "top_citations": [
           {
@@ -317,7 +326,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.966,
+        "latency_ms": 0.754,
         "estimated_tokens": 546,
         "top_citations": [
           {
@@ -367,7 +376,7 @@
         "all_citations_valid": true,
         "structural_preserved": false,
         "visual_region_grounded": true,
-        "latency_ms": 0.982,
+        "latency_ms": 0.744,
         "estimated_tokens": 546,
         "top_citations": [
           {
@@ -417,7 +426,7 @@
         "all_citations_valid": true,
         "structural_preserved": false,
         "visual_region_grounded": true,
-        "latency_ms": 1.037,
+        "latency_ms": 0.77,
         "estimated_tokens": 616,
         "top_citations": [
           {
@@ -467,7 +476,7 @@
         "all_citations_valid": true,
         "structural_preserved": false,
         "visual_region_grounded": true,
-        "latency_ms": 0.984,
+        "latency_ms": 0.772,
         "estimated_tokens": 585,
         "top_citations": [
           {
@@ -517,7 +526,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 1.14,
+        "latency_ms": 0.868,
         "estimated_tokens": 613,
         "top_citations": [
           {
@@ -567,7 +576,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.994,
+        "latency_ms": 0.755,
         "estimated_tokens": 549,
         "top_citations": [
           {
@@ -617,7 +626,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 1.037,
+        "latency_ms": 0.802,
         "estimated_tokens": 441,
         "top_citations": [
           {
@@ -667,7 +676,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.998,
+        "latency_ms": 0.763,
         "estimated_tokens": 550,
         "top_citations": [
           {
@@ -717,7 +726,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 0.957,
+        "latency_ms": 0.747,
         "estimated_tokens": 515,
         "top_citations": [
           {
@@ -767,7 +776,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 1.084,
+        "latency_ms": 0.847,
         "estimated_tokens": 634,
         "top_citations": [
           {
@@ -817,7 +826,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 1.048,
+        "latency_ms": 0.802,
         "estimated_tokens": 591,
         "top_citations": [
           {
@@ -867,7 +876,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 1.036,
+        "latency_ms": 0.817,
         "estimated_tokens": 607,
         "top_citations": [
           {
@@ -917,7 +926,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 0.929,
+        "latency_ms": 0.735,
         "estimated_tokens": 550,
         "top_citations": [
           {
@@ -967,7 +976,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 0.997,
+        "latency_ms": 0.781,
         "estimated_tokens": 551,
         "top_citations": [
           {
@@ -1017,7 +1026,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": false,
-        "latency_ms": 0.975,
+        "latency_ms": 0.799,
         "estimated_tokens": 504,
         "top_citations": [
           {
@@ -1067,7 +1076,7 @@
         "all_citations_valid": true,
         "structural_preserved": false,
         "visual_region_grounded": true,
-        "latency_ms": 1.053,
+        "latency_ms": 0.824,
         "estimated_tokens": 604,
         "top_citations": [
           {
@@ -1118,7 +1127,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 7.493,
+        "latency_ms": 6.656,
         "estimated_tokens": 805,
         "top_citations": [
           {
@@ -1179,7 +1188,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 6.025,
+        "latency_ms": 5.407,
         "estimated_tokens": 753,
         "top_citations": [
           {
@@ -1242,7 +1251,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 7.099,
+        "latency_ms": 6.271,
         "estimated_tokens": 722,
         "top_citations": [
           {
@@ -1303,7 +1312,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 7.052,
+        "latency_ms": 6.238,
         "estimated_tokens": 750,
         "top_citations": [
           {
@@ -1366,7 +1375,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 6.064,
+        "latency_ms": 5.452,
         "estimated_tokens": 655,
         "top_citations": [
           {
@@ -1425,7 +1434,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 8.256,
+        "latency_ms": 7.332,
         "estimated_tokens": 776,
         "top_citations": [
           {
@@ -1488,7 +1497,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 9.599,
+        "latency_ms": 8.512,
         "estimated_tokens": 826,
         "top_citations": [
           {
@@ -1555,7 +1564,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 8.137,
+        "latency_ms": 7.136,
         "estimated_tokens": 657,
         "top_citations": [
           {
@@ -1622,7 +1631,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 8.605,
+        "latency_ms": 7.539,
         "estimated_tokens": 792,
         "top_citations": [
           {
@@ -1689,7 +1698,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 8.165,
+        "latency_ms": 7.107,
         "estimated_tokens": 871,
         "top_citations": [
           {
@@ -1756,7 +1765,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 6.074,
+        "latency_ms": 5.559,
         "estimated_tokens": 1037,
         "top_citations": [
           {
@@ -1813,7 +1822,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 6.401,
+        "latency_ms": 6.163,
         "estimated_tokens": 790,
         "top_citations": [
           {
@@ -1866,7 +1875,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 6.551,
+        "latency_ms": 6.229,
         "estimated_tokens": 783,
         "top_citations": [
           {
@@ -1919,7 +1928,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 5.841,
+        "latency_ms": 5.543,
         "estimated_tokens": 789,
         "top_citations": [
           {
@@ -1970,7 +1979,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 5.962,
+        "latency_ms": 5.65,
         "estimated_tokens": 795,
         "top_citations": [
           {
@@ -2023,7 +2032,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 7.357,
+        "latency_ms": 6.507,
         "estimated_tokens": 645,
         "top_citations": [
           {
@@ -2088,7 +2097,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 6.907,
+        "latency_ms": 6.334,
         "estimated_tokens": 832,
         "top_citations": [
           {
@@ -2151,7 +2160,7 @@
         "all_citations_valid": true,
         "structural_preserved": true,
         "visual_region_grounded": true,
-        "latency_ms": 7.291,
+        "latency_ms": 6.766,
         "estimated_tokens": 981,
         "top_citations": [
           {
@@ -2193,5 +2202,10 @@
         ]
       }
     ]
+  },
+  "abstention": {
+    "query_count": 6,
+    "baseline": 0.0,
+    "hybrid": 0.8333
   }
 }

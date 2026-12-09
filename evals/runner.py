@@ -134,11 +134,13 @@ def run_evaluation(
     output_dir: str | Path | None = None,
     data_dir: str | Path | None = None,
     top_k: int = 5,
+    abstention_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Run Baseline vs. Hybrid evaluation over the fixture corpus and write JSON & MD reports."""
     root = _repo_root()
     resolved_docs = Path(docs_dir) if docs_dir else root / "fixtures" / "docs"
     resolved_queries = Path(queries_path) if queries_path else root / "fixtures" / "benchmark_queries.json"
+    resolved_abstention = Path(abstention_path) if abstention_path else root / "fixtures" / "abstention_queries.json"
     resolved_out = Path(output_dir) if output_dir else root / "evals" / "results"
     resolved_out.mkdir(parents=True, exist_ok=True)
 
@@ -201,6 +203,19 @@ def run_evaluation(
             if mode in ("baseline", "hybrid")
         }
 
+    # Evaluate abstention precision on unanswerable / out-of-domain queries
+    if resolved_abstention.exists():
+        abs_cases: list[dict[str, Any]] = json.loads(resolved_abstention.read_text(encoding="utf-8"))
+        abs_summary: dict[str, Any] = {"query_count": len(abs_cases)}
+        for mode, strat_arg in (("baseline", "baseline"), ("hybrid", "auto")):
+            abstained_hits = 0
+            for ac in abs_cases:
+                resp = engine.query(ac["query"], strategy=strat_arg, top_k=top_k, use_cache=False)  # type: ignore[arg-type]
+                if resp.abstained:
+                    abstained_hits += 1
+            abs_summary[mode] = round(abstained_hits / max(1, len(abs_cases)), 4)
+        summary["abstention"] = abs_summary
+
     json_path = resolved_out / "latest_eval.json"
     md_path = resolved_out / "latest_eval.md"
     json_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -234,12 +249,22 @@ def _render_markdown_report(summary: dict[str, Any]) -> str:
         f"| p50 Latency (ms) | {b['p50_latency_ms']:.2f} | {h['p50_latency_ms']:.2f} | {h['p50_latency_ms'] - b['p50_latency_ms']:+.2f} |",
         f"| p95 Latency (ms) | {b['p95_latency_ms']:.2f} | {h['p95_latency_ms']:.2f} | {h['p95_latency_ms'] - b['p95_latency_ms']:+.2f} |",
         f"| Avg Estimated Tokens | {b['avg_estimated_tokens']:.1f} | {h['avg_estimated_tokens']:.1f} | {h['avg_estimated_tokens'] - b['avg_estimated_tokens']:+.1f} |",
-        "",
-        "## Single-Paradigm Ablation",
-        "",
-        "| Strategy | Hit@k | Recall@k | Fact Cov. | Citation Acc. | p50 (ms) | p95 (ms) |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
+    if "abstention" in summary:
+        ab = summary["abstention"]
+        lines.append(
+            f"| Unanswerable Abstention Accuracy ({ab['query_count']} queries) | "
+            f"{ab['baseline']:.3f} | {ab['hybrid']:.3f} | {ab['hybrid'] - ab['baseline']:+.3f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Single-Paradigm Ablation",
+            "",
+            "| Strategy | Hit@k | Recall@k | Fact Cov. | Citation Acc. | p50 (ms) | p95 (ms) |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
     for strat_key in ("baseline", "tree", "graph", "hippo", "visual", "hybrid"):
         if strat_key in summary["overall"]:
             m = summary["overall"][strat_key]
