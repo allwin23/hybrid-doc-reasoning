@@ -466,9 +466,16 @@ def ingest_upload_api(request: HttpRequest) -> JsonResponse:
 @require_GET
 def jobs_api(request: HttpRequest) -> JsonResponse:
     try:
-        limit = _parse_int_param(request, "limit", default=20, min_val=1, max_val=100)
+        page_num = _parse_int_param(request, "page", default=1, min_val=1, max_val=1000)
+        page_size = _parse_int_param(request, "page_size", default=20, min_val=1, max_val=100)
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
+    status_filter = request.GET.get("status", "").strip()
+    qs = IngestionJob.objects.all()
+    if status_filter:
+        qs = qs.filter(status=status_filter)
+    paginator = Paginator(qs, page_size)
+    page_obj = paginator.get_page(page_num)
     rows = [
         {
             "job_id": j.job_id,
@@ -480,9 +487,17 @@ def jobs_api(request: HttpRequest) -> JsonResponse:
             "created_at": j.created_at.isoformat(),
             "finished_at": j.finished_at.isoformat() if j.finished_at else None,
         }
-        for j in IngestionJob.objects.all()[:limit]
+        for j in page_obj.object_list
     ]
-    return JsonResponse({"jobs": rows})
+    return JsonResponse(
+        {
+            "total": paginator.count,
+            "page": page_obj.number,
+            "page_size": page_size,
+            "num_pages": paginator.num_pages,
+            "jobs": rows,
+        }
+    )
 
 
 @require_GET

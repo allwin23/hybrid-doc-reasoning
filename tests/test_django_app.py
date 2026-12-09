@@ -108,8 +108,9 @@ def test_django_views_and_rest_api_end_to_end(client) -> None:
     assert up_resp.status_code == 200
     assert IndexedDocument.objects.filter(doc_id="smoke_notes", collection="alpha_space").exists()
 
-    jobs_resp = client.get("/api/jobs")
+    jobs_resp = client.get("/api/jobs?status=completed&page=1&page_size=10")
     assert jobs_resp.status_code == 200
+    assert jobs_resp.json()["total"] >= 1
     assert len(jobs_resp.json()["jobs"]) >= 1
     job_id = jobs_resp.json()["jobs"][0]["job_id"]
     assert client.get(f"/api/jobs/{job_id}").status_code == 200
