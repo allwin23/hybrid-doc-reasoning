@@ -30,7 +30,7 @@ class Settings:
     log_level: str = "INFO"
 
     @classmethod
-    def from_env(cls, data_dir: str | Path | None = None) -> "Settings":
+    def from_env(cls, data_dir: str | Path | None = None) -> Settings:
         """Construct Settings from environment variables and optional data_dir override."""
         raw_dir = data_dir if data_dir is not None else os.getenv("DATA_DIR", "data/store")
         resolved_dir = Path(raw_dir)

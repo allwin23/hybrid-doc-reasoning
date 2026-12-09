@@ -1,6 +1,6 @@
 """Retrieval adapters implementing PageIndex, LightRAG, ColPali, and baseline patterns."""
 
-from retrieval_engine.adapters.base import BaseRetrieverAdapter, BaselineChunkRetriever
+from retrieval_engine.adapters.base import BaselineChunkRetriever, BaseRetrieverAdapter
 from retrieval_engine.adapters.graph_adapter import GraphRetrieverAdapter
 from retrieval_engine.adapters.hippo_adapter import HippoRAGRetrieverAdapter
 from retrieval_engine.adapters.tree_adapter import TreeRetrieverAdapter

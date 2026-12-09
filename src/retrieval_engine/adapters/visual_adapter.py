@@ -41,7 +41,7 @@ def _region_to_patches(region: VisualRegion, doc_title: str) -> list[str]:
         patches.append(f"{region.title} headers: {' | '.join(region.headers)}")
     for r_idx, row in enumerate(region.rows):
         if region.headers and len(region.headers) == len(row):
-            paired = ", ".join(f"{h}={val}" for h, val in zip(region.headers, row))
+            paired = ", ".join(f"{h}={val}" for h, val in zip(region.headers, row, strict=True))
             patches.append(f"{region.title} row {r_idx + 1}: {paired}")
         else:
             patches.append(f"{region.title} row {r_idx + 1}: {' | '.join(row)}")
@@ -72,7 +72,7 @@ def format_region_snippet(region: VisualRegion, query_tokens: set[str] | None = 
             )
         for row in ordered_rows[:8]:
             if len(row) == len(region.headers):
-                parts.append(" - " + "; ".join(f"{h}: {v}" for h, v in zip(region.headers, row)))
+                parts.append(" - " + "; ".join(f"{h}: {v}" for h, v in zip(region.headers, row, strict=True)))
             else:
                 parts.append(" - " + " | ".join(row))
     elif region.series:

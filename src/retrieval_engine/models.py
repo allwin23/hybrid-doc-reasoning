@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Literal
+
 from pydantic import BaseModel, Field
 
 StrategyName = Literal["auto", "tree", "graph", "hippo", "visual", "hybrid", "baseline"]
@@ -48,7 +49,7 @@ class TreeNode(BaseModel):
     summary: str = ""
     text: str = ""
     token_count: int = 0
-    children: list["TreeNode"] = Field(default_factory=list)
+    children: list[TreeNode] = Field(default_factory=list)
 
 
 class GraphEntity(BaseModel):

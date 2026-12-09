@@ -9,7 +9,6 @@ and multi-hop path discovery with verifiable `(doc_id, page_number, section_id)`
 from __future__ import annotations
 
 import re
-from collections import defaultdict
 from typing import Any
 
 import networkx as nx
@@ -397,7 +396,7 @@ class GraphRetrieverAdapter(BaseRetrieverAdapter):
         primary_sec = ""
         docs_touched: set[str] = set()
 
-        for a, b in zip(path_nodes, path_nodes[1:]):
+        for a, b in zip(path_nodes, path_nodes[1:], strict=False):
             edge_data = self._best_edge_between(a, b)
             if not edge_data:
                 return None

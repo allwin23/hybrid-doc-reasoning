@@ -9,7 +9,7 @@ and page ranges for verifiable structural citations without arbitrary flat chunk
 from __future__ import annotations
 
 import re
-from typing import Iterable
+from collections.abc import Iterable
 
 from retrieval_engine.adapters.base import (
     BaseRetrieverAdapter,
@@ -199,7 +199,7 @@ class TreeRetrieverAdapter(BaseRetrieverAdapter):
         candidates: list[tuple[float, TreeNode, list[str]]] = []
 
         # Top-down PageIndex-style tree beam search per document
-        for doc_id, roots in self._doc_trees.items():
+        for _doc_id, roots in self._doc_trees.items():
             frontier: list[tuple[TreeNode, float, list[str]]] = []
             for root in roots:
                 s = self._score_node(root, q_tokens, q_vec)

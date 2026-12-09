@@ -10,8 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +18,7 @@ import numpy as np
 
 from retrieval_engine.config import Settings
 from retrieval_engine.engine import HybridRetrievalEngine
-from retrieval_engine.models import QueryResponse, StrategyName
+from retrieval_engine.models import QueryResponse
 
 
 def _repo_root() -> Path:
@@ -165,7 +164,7 @@ def run_evaluation(
             results_by_mode[strategy_mode].append(_score_case(case, resp, valid_doc_pages))
 
     summary: dict[str, Any] = {
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "generated_at_utc": datetime.now(UTC).isoformat(),
         "corpus_stats": engine.stats(),
         "top_k": top_k,
         "overall": {
