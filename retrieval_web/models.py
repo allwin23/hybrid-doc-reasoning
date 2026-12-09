@@ -11,6 +11,7 @@ class IndexedDocument(models.Model):
     source_path = models.TextField()
     doc_type = models.CharField(max_length=40)
     collection = models.CharField(max_length=100, default="default", db_index=True)
+    content_sha256 = models.CharField(max_length=64, blank=True, default="")
     page_count = models.PositiveIntegerField(default=0)
     tree_node_count = models.PositiveIntegerField(default=0)
     visual_region_count = models.PositiveIntegerField(default=0)
