@@ -10,6 +10,7 @@ class IndexedDocument(models.Model):
     title = models.CharField(max_length=300)
     source_path = models.TextField()
     doc_type = models.CharField(max_length=40)
+    collection = models.CharField(max_length=100, default="default", db_index=True)
     page_count = models.PositiveIntegerField(default=0)
     tree_node_count = models.PositiveIntegerField(default=0)
     visual_region_count = models.PositiveIntegerField(default=0)
@@ -111,11 +112,15 @@ class VisualRegionRecord(models.Model):
 
 class QueryRunLog(models.Model):
     query_text = models.TextField()
+    collection = models.CharField(max_length=100, default="default", db_index=True)
     strategy_requested = models.CharField(max_length=32, default="auto")
     query_intent = models.CharField(max_length=32, default="hybrid")
     weights_json = models.JSONField(default=dict)
     answer_text = models.TextField()
     citations_json = models.JSONField(default=list)
+    verification_json = models.JSONField(default=dict)
+    grounding_score = models.FloatField(default=1.0)
+    abstained = models.BooleanField(default=False)
     tree_paths_json = models.JSONField(default=list)
     graph_paths_json = models.JSONField(default=list)
     hippo_paths_json = models.JSONField(default=list)
@@ -130,6 +135,24 @@ class QueryRunLog(models.Model):
 
     def __str__(self) -> str:
         return f"[{self.query_intent}] {self.query_text[:60]}"
+
+
+class IngestionJob(models.Model):
+    job_id = models.CharField(max_length=64, unique=True, db_index=True)
+    collection = models.CharField(max_length=100, default="default")
+    source_description = models.TextField()
+    status = models.CharField(max_length=24, default="pending", db_index=True)
+    document_count = models.PositiveIntegerField(default=0)
+    duration_ms = models.FloatField(default=0.0)
+    error_message = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Job {self.job_id} ({self.status})"
 
 
 class BenchmarkRun(models.Model):

@@ -6,6 +6,7 @@ from retrieval_web.models import (
     BenchmarkRun,
     DocumentPage,
     IndexedDocument,
+    IngestionJob,
     KnowledgeEdge,
     KnowledgeEntity,
     QueryRunLog,
@@ -16,9 +17,20 @@ from retrieval_web.models import (
 
 @admin.register(IndexedDocument)
 class IndexedDocumentAdmin(admin.ModelAdmin):
-    list_display = ("doc_id", "title", "doc_type", "page_count", "tree_node_count", "visual_region_count", "entity_count", "edge_count", "updated_at")
-    search_fields = ("doc_id", "title")
-    list_filter = ("doc_type",)
+    list_display = (
+        "doc_id",
+        "collection",
+        "title",
+        "doc_type",
+        "page_count",
+        "tree_node_count",
+        "visual_region_count",
+        "entity_count",
+        "edge_count",
+        "updated_at",
+    )
+    search_fields = ("doc_id", "title", "collection")
+    list_filter = ("doc_type", "collection")
 
 
 @admin.register(DocumentPage)
@@ -58,13 +70,29 @@ class VisualRegionRecordAdmin(admin.ModelAdmin):
 
 @admin.register(QueryRunLog)
 class QueryRunLogAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "strategy_requested", "query_intent", "total_ms", "estimated_tokens", "short_query")
-    list_filter = ("strategy_requested", "query_intent")
+    list_display = (
+        "created_at",
+        "collection",
+        "strategy_requested",
+        "query_intent",
+        "grounding_score",
+        "abstained",
+        "total_ms",
+        "short_query",
+    )
+    list_filter = ("collection", "strategy_requested", "query_intent", "abstained")
     search_fields = ("query_text", "answer_text")
 
     @admin.display(description="Query")
     def short_query(self, obj: QueryRunLog) -> str:
         return obj.query_text[:80]
+
+
+@admin.register(IngestionJob)
+class IngestionJobAdmin(admin.ModelAdmin):
+    list_display = ("job_id", "collection", "status", "document_count", "duration_ms", "created_at", "finished_at")
+    list_filter = ("status", "collection")
+    search_fields = ("job_id", "source_description", "error_message")
 
 
 @admin.register(BenchmarkRun)

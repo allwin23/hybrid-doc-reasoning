@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import threading
+import time
+import uuid
 from pathlib import Path
 from typing import Any
 
 from django.conf import settings as django_settings
 from django.db import transaction
+from django.utils import timezone
 
 from evals.runner import run_evaluation
 from retrieval_engine.adapters.tree_adapter import iter_tree_nodes
@@ -17,6 +21,7 @@ from retrieval_web.models import (
     BenchmarkRun,
     DocumentPage,
     IndexedDocument,
+    IngestionJob,
     KnowledgeEdge,
     KnowledgeEntity,
     QueryRunLog,
@@ -66,6 +71,7 @@ def sync_documents_to_db(docs: list[DocumentRecord]) -> int:
                 "title": doc.title[:300],
                 "source_path": doc.source_path,
                 "doc_type": doc.doc_type,
+                "collection": doc.collection or "default",
                 "page_count": doc.page_count,
                 "tree_node_count": sum(1 for _ in iter_tree_nodes(doc.tree)),
                 "visual_region_count": len(doc.visual_regions),
@@ -158,12 +164,68 @@ def sync_documents_to_db(docs: list[DocumentRecord]) -> int:
     return synced
 
 
-def ingest_and_sync(paths: list[str | Path]) -> list[DocumentRecord]:
-    """Ingest documents into the engine and synchronize Django ORM state."""
-    engine = get_engine()
-    docs = engine.ingest_paths(paths, persist=True)
-    sync_documents_to_db(docs)
-    return docs
+def ingest_and_sync(paths: list[str | Path], collection: str = "default") -> list[DocumentRecord]:
+    """Ingest documents into the engine, track IngestionJob, and synchronize Django ORM state."""
+    job_id = uuid.uuid4().hex[:12]
+    job = IngestionJob.objects.create(
+        job_id=job_id,
+        collection=collection or "default",
+        source_description=", ".join(str(p) for p in paths)[:500],
+        status="running",
+    )
+    t0 = time.perf_counter()
+    try:
+        engine = get_engine()
+        docs = engine.ingest_paths(paths, persist=True, collection=collection or "default")
+        sync_documents_to_db(docs)
+        job.status = "completed"
+        job.document_count = len(docs)
+        job.duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        job.finished_at = timezone.now()
+        job.save()
+        return docs
+    except Exception as exc:
+        job.status = "failed"
+        job.error_message = str(exc)
+        job.duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        job.finished_at = timezone.now()
+        job.save()
+        raise
+
+
+def enqueue_async_ingest(paths: list[str | Path], collection: str = "default") -> IngestionJob:
+    """Create a pending IngestionJob and run ingestion in a background worker thread."""
+    job_id = uuid.uuid4().hex[:12]
+    job = IngestionJob.objects.create(
+        job_id=job_id,
+        collection=collection or "default",
+        source_description=", ".join(str(p) for p in paths)[:500],
+        status="pending",
+    )
+
+    def _worker() -> None:
+        t0 = time.perf_counter()
+        IngestionJob.objects.filter(job_id=job_id).update(status="running")
+        try:
+            engine = get_engine()
+            docs = engine.ingest_paths(paths, persist=True, collection=collection or "default")
+            sync_documents_to_db(docs)
+            IngestionJob.objects.filter(job_id=job_id).update(
+                status="completed",
+                document_count=len(docs),
+                duration_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+                finished_at=timezone.now(),
+            )
+        except Exception as exc:
+            IngestionJob.objects.filter(job_id=job_id).update(
+                status="failed",
+                error_message=str(exc),
+                duration_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+                finished_at=timezone.now(),
+            )
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return job
 
 
 def delete_document_and_sync(doc_id: str) -> bool:
@@ -178,17 +240,22 @@ def execute_and_log_query(
     query_text: str,
     strategy: StrategyName = "auto",
     top_k: int = 5,
+    collection: str | None = None,
 ) -> QueryResponse:
     """Execute a query against the engine and persist the full trace in QueryRunLog."""
     engine = get_engine()
-    resp = engine.query(query_text, strategy=strategy, top_k=top_k)
+    resp = engine.query(query_text, strategy=strategy, top_k=top_k, collection=collection)
     QueryRunLog.objects.create(
         query_text=resp.query,
+        collection=collection or "all",
         strategy_requested=resp.strategy_requested,
         query_intent=resp.routing.query_intent,
         weights_json=resp.routing.weights,
         answer_text=resp.answer,
         citations_json=[c.model_dump(mode="json") for c in resp.citations],
+        verification_json=resp.verification.model_dump(mode="json") if resp.verification else {},
+        grounding_score=resp.verification.grounding_score if resp.verification else 0.0,
+        abstained=resp.abstained,
         tree_paths_json=resp.tree_paths,
         graph_paths_json=resp.graph_paths,
         hippo_paths_json=resp.hippo_paths,
@@ -198,6 +265,68 @@ def execute_and_log_query(
         estimated_tokens=resp.estimated_tokens,
     )
     return resp
+
+
+def get_graph_subgraph(entity_query: str = "", hops: int = 2, max_nodes: int = 35) -> dict[str, Any]:
+    """Return an interactive LightRAG + HippoRAG entity/relation subgraph around a seed entity."""
+    engine = get_engine()
+    g = engine.graph_adapter.graph
+    if g.number_of_nodes() == 0:
+        return {"nodes": [], "edges": [], "seed": entity_query}
+
+    matched_seeds: list[str] = []
+    q_lower = entity_query.strip().lower()
+    if q_lower:
+        for node in g.nodes:
+            if q_lower in str(node).lower():
+                matched_seeds.append(str(node))
+    if not matched_seeds:
+        # Pick top-degree hub nodes
+        deg_sorted = sorted(g.degree, key=lambda pair: pair[1], reverse=True)
+        matched_seeds = [str(n) for n, _ in deg_sorted[:3]]
+
+    visited: set[str] = set(matched_seeds[:3])
+    frontier: set[str] = set(visited)
+    for _ in range(max(1, min(3, hops))):
+        next_frontier: set[str] = set()
+        for node in frontier:
+            for nbr in list(g.successors(node)) + list(g.predecessors(node)):
+                if len(visited) + len(next_frontier) >= max_nodes:
+                    break
+                if nbr not in visited:
+                    next_frontier.add(str(nbr))
+        visited.update(next_frontier)
+        frontier = next_frontier
+        if len(visited) >= max_nodes:
+            break
+
+    nodes = [
+        {
+            "id": n,
+            "entity_type": g.nodes[n].get("entity_type", "Component"),
+            "degree": int(g.degree(n)),
+            "is_seed": n in matched_seeds,
+        }
+        for n in sorted(visited)
+    ]
+    edges = []
+    seen_e: set[tuple[str, str, str]] = set()
+    for u, v, data in g.edges(data=True):
+        if u in visited and v in visited:
+            rel = str(data.get("relation", "RELATED_TO"))
+            sig = (str(u), rel, str(v))
+            if sig not in seen_e:
+                seen_e.add(sig)
+                edges.append(
+                    {
+                        "source": str(u),
+                        "target": str(v),
+                        "relation": rel,
+                        "doc_id": data.get("doc_id", ""),
+                        "page_number": data.get("page_number", 1),
+                    }
+                )
+    return {"seed": entity_query, "nodes": nodes, "edges": edges}
 
 
 def run_and_record_benchmark(top_k: int = 5) -> dict[str, Any]:
