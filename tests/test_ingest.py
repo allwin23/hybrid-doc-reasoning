@@ -136,3 +136,23 @@ def test_engine_persistence_roundtrip(tmp_path: Path) -> None:
     reloaded = HybridRetrievalEngine(settings=settings, load_existing=True)
     assert reloaded.stats()["documents"] == 4
     assert reloaded.stats()["pages"] == 9
+
+
+def test_ingest_sha256_skips_unchanged_and_reingests_on_change(tmp_path: Path) -> None:
+    doc_file = tmp_path / "runbook.md"
+    doc_file.write_text("# Runbook\n\nAlpha-Svc routes to Beta-DB.\n", encoding="utf-8")
+
+    engine = HybridRetrievalEngine(settings=Settings.from_env(data_dir=tmp_path / "store"), load_existing=False)
+    docs1 = engine.ingest_paths([doc_file], persist=False)
+    ver1 = engine.cache.corpus_version
+    assert docs1[0].content_sha256
+
+    # Unchanged re-ingest should NOT bump corpus_version
+    engine.ingest_paths([doc_file], persist=False)
+    assert engine.cache.corpus_version == ver1
+
+    # Modified file SHOULD re-ingest and invalidate cache version
+    doc_file.write_text("# Runbook\n\nAlpha-Svc routes to Gamma-DB.\n", encoding="utf-8")
+    docs2 = engine.ingest_paths([doc_file], persist=False)
+    assert engine.cache.corpus_version > ver1
+    assert docs2[0].content_sha256 != docs1[0].content_sha256

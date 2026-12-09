@@ -86,6 +86,7 @@ class DocumentRecord(BaseModel):
     source_path: str
     doc_type: str
     collection: str = "default"
+    content_sha256: str = ""
     page_count: int
     pages: list[PageContent] = Field(default_factory=list)
     tree: list[TreeNode] = Field(default_factory=list)

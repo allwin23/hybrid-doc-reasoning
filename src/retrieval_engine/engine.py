@@ -5,6 +5,7 @@ Unified HybridRetrievalEngine orchestrator, corpus persistence, and CLI entrypoi
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -61,8 +62,9 @@ class HybridRetrievalEngine:
         paths: list[str | Path],
         persist: bool = True,
         collection: str = "default",
+        force: bool = False,
     ) -> list[DocumentRecord]:
-        """Ingest one or more files (or directories of docs) and rebuild all indexes."""
+        """Ingest one or more files (or directories of docs), skipping unchanged SHA256 unless force=True."""
         resolved_files: list[Path] = []
         for raw in paths:
             p = Path(raw)
@@ -75,15 +77,31 @@ class HybridRetrievalEngine:
             else:
                 raise FileNotFoundError(f"Ingestion path not found: {p}")
 
+        target_collection = collection or "default"
         ingested: list[DocumentRecord] = []
+        changed = False
         for fpath in resolved_files:
-            doc = ingest_file(fpath, pages_dir=self.settings.pages_dir, collection=collection)
+            sha = hashlib.sha256(fpath.read_bytes()).hexdigest()
+            existing = next(
+                (
+                    d
+                    for d in self.documents.values()
+                    if d.source_path == str(fpath) and d.content_sha256 == sha and d.collection == target_collection
+                ),
+                None,
+            )
+            if not force and existing is not None:
+                ingested.append(existing)
+                continue
+            doc = ingest_file(fpath, pages_dir=self.settings.pages_dir, collection=target_collection)
             self.documents[doc.doc_id] = doc
             ingested.append(doc)
+            changed = True
 
-        self.rebuild_indexes()
-        if persist:
-            self.save()
+        if changed:
+            self.rebuild_indexes()
+            if persist:
+                self.save()
         return ingested
 
     def rebuild_indexes(self) -> None:

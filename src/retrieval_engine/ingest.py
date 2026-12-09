@@ -7,6 +7,7 @@ and ColPali visual-layout regions + rendered PNG page thumbnails with region ove
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -43,6 +44,7 @@ def ingest_file(path: str | Path, pages_dir: Path | None = None, collection: str
         raise ValueError(f"Unsupported document format: {suffix}")
 
     doc.collection = collection or "default"
+    doc.content_sha256 = hashlib.sha256(src.read_bytes()).hexdigest()
     if pages_dir is not None:
         pages_dir.mkdir(parents=True, exist_ok=True)
         _render_document_pages(doc, pages_dir)
