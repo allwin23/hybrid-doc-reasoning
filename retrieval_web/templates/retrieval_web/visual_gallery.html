@@ -1,0 +1,33 @@
+{% extends "retrieval_web/base.html" %}
+{% block title %}Visual Regions Gallery — Hybrid Document Reasoning{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h2>ColPali Visual Regions Gallery ({{ regions|length }} Regions)</h2>
+  <form method="get" class="controls-row">
+    <select name="region_type">
+      <option value="">All Region Types</option>
+      <option value="table" {% if region_type == "table" %}selected{% endif %}>table</option>
+      <option value="chart" {% if region_type == "chart" %}selected{% endif %}>chart</option>
+      <option value="multi_column" {% if region_type == "multi_column" %}selected{% endif %}>multi_column</option>
+    </select>
+    <button type="submit" class="primary">Filter</button>
+  </form>
+</section>
+
+<section class="grid-three">
+  {% for vr in regions %}
+  <article class="vis-card">
+    <div class="cite-meta">{{ vr.region_id }} (<code>{{ vr.region_type }}</code>)</div>
+    <div><strong>{{ vr.title }}</strong></div>
+    <div class="muted">{{ vr.document.doc_id }} · Page {{ vr.page_number }} · bbox {{ vr.bbox_json }}</div>
+    {% if vr.headers_json %}
+    <div class="muted" style="margin-top:6px;">Headers: {{ vr.headers_json|join:" | " }}</div>
+    {% endif %}
+    <img src="/pages/{{ vr.document.doc_id }}_p{{ vr.page_number }}.png" alt="{{ vr.title }}" />
+  </article>
+  {% empty %}
+  <div class="card muted">No visual regions matched.</div>
+  {% endfor %}
+</section>
+{% endblock %}
