@@ -295,8 +295,8 @@ def _promote_pdf_headings(raw_text: str) -> str:
     out: list[str] = []
     for line in raw_text.splitlines():
         stripped = line.strip()
-        if re.match(r"^\d+(\.\d+)*\s+[A-Z].{2,70}$", stripped):
-            depth = stripped.split()[0].count(".") + 1
+        if re.match(r"^\d+(?:\.\d+)*\.?\s+[A-Z].{2,70}$", stripped):
+            depth = stripped.split()[0].rstrip(".").count(".") + 1
             out.append(f"{'#' * min(4, depth)} {stripped}")
         else:
             out.append(line)
