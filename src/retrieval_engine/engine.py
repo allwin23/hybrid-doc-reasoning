@@ -8,7 +8,9 @@ import argparse
 import hashlib
 import json
 import time
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from retrieval_engine.adapters import (
     BaselineChunkRetriever,
@@ -144,25 +146,7 @@ class HybridRetrievalEngine:
         if self.settings.index_file.exists():
             self.settings.index_file.unlink()
 
-    def query(
-        self,
-        query_text: str,
-        strategy: StrategyName = "auto",
-        top_k: int = 5,
-        collection: str | None = None,
-        use_cache: bool = True,
-    ) -> QueryResponse:
-        t_start = time.perf_counter()
-
-        if use_cache:
-            cached = self.cache.get(query_text, strategy, top_k, collection)
-            if cached is not None:
-                cloned: QueryResponse = cached.model_copy(deep=True)
-                cloned.cache_hit = True
-                cloned.latency.total_ms = round((time.perf_counter() - t_start) * 1000.0, 3)
-                return cloned
-
-        # When collection filter is active, scope adapters strictly to matching documents
+    def _resolve_adapters(self, collection: str | None) -> tuple[dict[str, DocumentRecord], dict[str, Any]]:
         if collection:
             scoped_docs = {
                 doc_id: doc for doc_id, doc in self.documents.items() if doc.collection == collection
@@ -175,36 +159,27 @@ class HybridRetrievalEngine:
             hippo_ad = self.hippo_adapter
             visual_ad = self.visual_adapter
             base_ad = self.baseline_adapter
+        return scoped_docs, {
+            "tree": tree_ad,
+            "graph": graph_ad,
+            "hippo": hippo_ad,
+            "visual": visual_ad,
+            "baseline": base_ad,
+        }
 
-        t0 = time.perf_counter()
-        routing = self.router.route(query_text, strategy_override=strategy)
-        routing_ms = (time.perf_counter() - t0) * 1000.0
-
-        ranked_lists: dict[str, list[EvidenceItem]] = {}
-        tree_ms = graph_ms = hippo_ms = visual_ms = baseline_ms = 0.0
-
-        if "baseline" in routing.active_strategies:
-            tb = time.perf_counter()
-            ranked_lists["baseline"] = base_ad.retrieve(query_text, top_k=top_k)
-            baseline_ms = (time.perf_counter() - tb) * 1000.0
-        else:
-            if routing.weights.get("tree", 0.0) > 0:
-                tt = time.perf_counter()
-                ranked_lists["tree"] = tree_ad.retrieve(query_text, top_k=max(top_k, 5))
-                tree_ms = (time.perf_counter() - tt) * 1000.0
-            if routing.weights.get("graph", 0.0) > 0:
-                tg = time.perf_counter()
-                ranked_lists["graph"] = graph_ad.retrieve(query_text, top_k=max(top_k, 5))
-                graph_ms = (time.perf_counter() - tg) * 1000.0
-            if routing.weights.get("hippo", 0.0) > 0:
-                th = time.perf_counter()
-                ranked_lists["hippo"] = hippo_ad.retrieve(query_text, top_k=max(top_k, 5))
-                hippo_ms = (time.perf_counter() - th) * 1000.0
-            if routing.weights.get("visual", 0.0) > 0:
-                tv = time.perf_counter()
-                ranked_lists["visual"] = visual_ad.retrieve(query_text, top_k=max(top_k, 5))
-                visual_ms = (time.perf_counter() - tv) * 1000.0
-
+    def _finalize_query_response(
+        self,
+        *,
+        query_text: str,
+        strategy: StrategyName,
+        routing,
+        ranked_lists: dict[str, list[EvidenceItem]],
+        scoped_docs: dict[str, DocumentRecord],
+        top_k: int,
+        routing_ms: float,
+        timings_ms: dict[str, float],
+        t_start: float,
+    ) -> tuple[QueryResponse, float]:
         tf = time.perf_counter()
         if "baseline" in routing.active_strategies:
             fused = ranked_lists["baseline"][:top_k]
@@ -213,7 +188,6 @@ class HybridRetrievalEngine:
         fusion_ms = (time.perf_counter() - tf) * 1000.0
 
         ts = time.perf_counter()
-        # Abstention guard: if no meaningful lexical/entity match exists in any top evidence, abstain cleanly
         q_toks = set(tokenize(query_text))
         abstained = False
         if not fused:
@@ -255,16 +229,8 @@ class HybridRetrievalEngine:
                 if item.section_breadcrumb
             )
         )
-        graph_paths = [
-            item.graph_path
-            for item in ranked_lists.get("graph", [])[:3]
-            if item.graph_path
-        ]
-        hippo_paths = [
-            item.graph_path
-            for item in ranked_lists.get("hippo", [])[:3]
-            if item.graph_path
-        ]
+        graph_paths = [item.graph_path for item in ranked_lists.get("graph", [])[:3] if item.graph_path]
+        hippo_paths = [item.graph_path for item in ranked_lists.get("hippo", [])[:3] if item.graph_path]
         visual_hits = [
             {
                 "region_id": item.visual_region_id,
@@ -295,20 +261,118 @@ class HybridRetrievalEngine:
             cache_hit=False,
             latency=LatencyBreakdown(
                 routing_ms=round(routing_ms, 3),
-                tree_ms=round(tree_ms, 3),
-                graph_ms=round(graph_ms, 3),
-                hippo_ms=round(hippo_ms, 3),
-                visual_ms=round(visual_ms, 3),
-                baseline_ms=round(baseline_ms, 3),
+                tree_ms=round(timings_ms.get("tree", 0.0), 3),
+                graph_ms=round(timings_ms.get("graph", 0.0), 3),
+                hippo_ms=round(timings_ms.get("hippo", 0.0), 3),
+                visual_ms=round(timings_ms.get("visual", 0.0), 3),
+                baseline_ms=round(timings_ms.get("baseline", 0.0), 3),
                 fusion_ms=round(fusion_ms, 3),
                 synthesis_ms=round(synthesis_ms, 3),
                 total_ms=round(total_ms, 3),
             ),
             estimated_tokens=est_tokens,
         )
+        return resp, fusion_ms
+
+    def query(
+        self,
+        query_text: str,
+        strategy: StrategyName = "auto",
+        top_k: int = 5,
+        collection: str | None = None,
+        use_cache: bool = True,
+    ) -> QueryResponse:
+        t_start = time.perf_counter()
+
+        if use_cache:
+            cached = self.cache.get(query_text, strategy, top_k, collection)
+            if cached is not None:
+                cloned: QueryResponse = cached.model_copy(deep=True)
+                cloned.cache_hit = True
+                cloned.latency.total_ms = round((time.perf_counter() - t_start) * 1000.0, 3)
+                return cloned
+
+        scoped_docs, adapters = self._resolve_adapters(collection)
+        t0 = time.perf_counter()
+        routing = self.router.route(query_text, strategy_override=strategy)
+        routing_ms = (time.perf_counter() - t0) * 1000.0
+
+        ranked_lists: dict[str, list[EvidenceItem]] = {}
+        timings_ms: dict[str, float] = {}
+        if "baseline" in routing.active_strategies:
+            tb = time.perf_counter()
+            ranked_lists["baseline"] = adapters["baseline"].retrieve(query_text, top_k=top_k)
+            timings_ms["baseline"] = (time.perf_counter() - tb) * 1000.0
+        else:
+            for strat in ("tree", "graph", "hippo", "visual"):
+                if routing.weights.get(strat, 0.0) > 0:
+                    ts_ad = time.perf_counter()
+                    ranked_lists[strat] = adapters[strat].retrieve(query_text, top_k=max(top_k, 5))
+                    timings_ms[strat] = (time.perf_counter() - ts_ad) * 1000.0
+
+        resp, _ = self._finalize_query_response(
+            query_text=query_text,
+            strategy=strategy,
+            routing=routing,
+            ranked_lists=ranked_lists,
+            scoped_docs=scoped_docs,
+            top_k=top_k,
+            routing_ms=routing_ms,
+            timings_ms=timings_ms,
+            t_start=t_start,
+        )
         if use_cache:
             self.cache.put(query_text, strategy, top_k, collection, resp)
         return resp
+
+    def query_stream(
+        self,
+        query_text: str,
+        strategy: StrategyName = "auto",
+        top_k: int = 5,
+        collection: str | None = None,
+    ) -> Iterator[tuple[str, dict[str, Any]]]:
+        """Execute query stage-by-stage, yielding `(event_type, payload)` tuples for SSE streaming."""
+        t_start = time.perf_counter()
+        scoped_docs, adapters = self._resolve_adapters(collection)
+
+        t0 = time.perf_counter()
+        routing = self.router.route(query_text, strategy_override=strategy)
+        routing_ms = (time.perf_counter() - t0) * 1000.0
+        yield "routing", {"routing": routing.model_dump(mode="json"), "routing_ms": round(routing_ms, 3)}
+
+        ranked_lists: dict[str, list[EvidenceItem]] = {}
+        timings_ms: dict[str, float] = {}
+        active = ["baseline"] if "baseline" in routing.active_strategies else [
+            s for s in ("tree", "graph", "hippo", "visual") if routing.weights.get(s, 0.0) > 0
+        ]
+        for strat in active:
+            t_ad = time.perf_counter()
+            limit = top_k if strat == "baseline" else max(top_k, 5)
+            hits = adapters[strat].retrieve(query_text, top_k=limit)
+            elapsed = (time.perf_counter() - t_ad) * 1000.0
+            ranked_lists[strat] = hits
+            timings_ms[strat] = elapsed
+            yield "adapter", {
+                "strategy": strat,
+                "hit_count": len(hits),
+                "latency_ms": round(elapsed, 3),
+            }
+
+        resp, fusion_ms = self._finalize_query_response(
+            query_text=query_text,
+            strategy=strategy,
+            routing=routing,
+            ranked_lists=ranked_lists,
+            scoped_docs=scoped_docs,
+            top_k=top_k,
+            routing_ms=routing_ms,
+            timings_ms=timings_ms,
+            t_start=t_start,
+        )
+        yield "fusion", {"fused_count": len(resp.evidence), "fusion_ms": round(fusion_ms, 3)}
+        yield "verification", resp.verification.model_dump(mode="json") if resp.verification else {}
+        yield "done", resp.model_dump(mode="json")
 
     def _build_scoped_adapters(
         self, docs: list[DocumentRecord]
