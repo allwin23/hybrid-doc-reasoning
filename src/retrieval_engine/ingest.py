@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,8 @@ def ingest_file(path: str | Path, pages_dir: Path | None = None, collection: str
         doc = _ingest_structured_json(src)
     elif suffix in (".md", ".markdown", ".txt"):
         doc = _ingest_markdown(src)
+    elif suffix in (".html", ".htm"):
+        doc = _ingest_html(src)
     elif suffix == ".pdf":
         doc = _ingest_pdf(src)
     else:
@@ -227,6 +230,162 @@ def _ingest_markdown(src: Path) -> DocumentRecord:
         source_path=str(src),
         doc_type="markdown",
         page_count=len(pages),
+        pages=pages,
+        tree=tree,
+        visual_regions=visual_regions,
+        entities=entities,
+        edges=edges,
+    )
+
+
+class _StructuredHTMLParser(HTMLParser):
+    """Extract clean headings, prose, and HTML tables while ignoring script/style tags."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._skip_depth = 0
+        self._in_heading: int | None = None
+        self._in_title = False
+        self._in_table = False
+        self._in_row = False
+        self._in_cell = False
+        self._is_header_cell = False
+        self._heading_buf: list[str] = []
+        self._title_buf: list[str] = []
+        self._cell_buf: list[str] = []
+        self._current_table_headers: list[str] = []
+        self._current_table_rows: list[list[str]] = []
+        self._current_row: list[str] = []
+        self.doc_title: str = ""
+        self.md_lines: list[str] = []
+        self.tables: list[tuple[list[str], list[list[str]]]] = []
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        t = tag.lower()
+        if t in ("script", "style", "noscript"):
+            self._skip_depth += 1
+        elif t == "title":
+            self._in_title = True
+        elif t in ("h1", "h2", "h3", "h4", "h5", "h6") and self._skip_depth == 0:
+            self._in_heading = int(t[1])
+            self._heading_buf = []
+        elif t == "table" and self._skip_depth == 0:
+            self._in_table = True
+            self._current_table_headers = []
+            self._current_table_rows = []
+        elif t == "tr" and self._in_table:
+            self._in_row = True
+            self._current_row = []
+        elif t in ("th", "td") and self._in_row:
+            self._in_cell = True
+            self._is_header_cell = t == "th"
+            self._cell_buf = []
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in ("script", "style", "noscript") and self._skip_depth > 0:
+            self._skip_depth -= 1
+        elif t == "title":
+            self._in_title = False
+            self.doc_title = " ".join("".join(self._title_buf).split())
+        elif self._in_heading and t == f"h{self._in_heading}":
+            heading_txt = " ".join("".join(self._heading_buf).split())
+            if heading_txt:
+                self.md_lines.append(f"{'#' * self._in_heading} {heading_txt}")
+            self._in_heading = None
+        elif t in ("th", "td") and self._in_cell:
+            cell_txt = " ".join("".join(self._cell_buf).split())
+            self._current_row.append(cell_txt)
+            self._in_cell = False
+        elif t == "tr" and self._in_row:
+            if any(self._current_row):
+                if self._is_header_cell and not self._current_table_headers:
+                    self._current_table_headers = list(self._current_row)
+                else:
+                    self._current_table_rows.append(list(self._current_row))
+            self._in_row = False
+        elif t == "table" and self._in_table:
+            if self._current_table_headers or self._current_table_rows:
+                if not self._current_table_headers and self._current_table_rows:
+                    self._current_table_headers = self._current_table_rows.pop(0)
+                self.tables.append((self._current_table_headers, self._current_table_rows))
+            self._in_table = False
+        elif t in ("p", "li", "div", "section") and self._skip_depth == 0:
+            self.md_lines.append("")
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth > 0:
+            return
+        if self._in_title:
+            self._title_buf.append(data)
+        elif self._in_heading is not None:
+            self._heading_buf.append(data)
+        elif self._in_cell:
+            self._cell_buf.append(data)
+        else:
+            cleaned = " ".join(data.split())
+            if cleaned:
+                self.md_lines.append(cleaned)
+
+
+def _ingest_html(src: Path) -> DocumentRecord:
+    raw_html = src.read_text(encoding="utf-8")
+    parser = _StructuredHTMLParser()
+    parser.feed(raw_html)
+    parser.close()
+
+    doc_id = src.stem
+    md_text = "\n".join(parser.md_lines).strip()
+    title = parser.doc_title or doc_id
+    page_chunks = [(1, md_text)]
+    visual_regions: list[VisualRegion] = []
+
+    for t_idx, (headers, rows) in enumerate(parser.tables, start=1):
+        visual_regions.append(
+            VisualRegion(
+                region_id=f"{doc_id}-p1-html-table-{t_idx}",
+                doc_id=doc_id,
+                page_number=1,
+                region_type="table",
+                title=f"HTML Table {t_idx}",
+                bbox=[0.06, min(0.75, 0.18 + 0.22 * (t_idx - 1)), 0.94, min(0.95, 0.38 + 0.22 * (t_idx - 1))],
+                headers=headers,
+                rows=rows,
+            )
+        )
+
+    flat_table_text = " ".join(
+        " ".join(vr.headers + [c for row in vr.rows for c in row]) for vr in visual_regions
+    )
+    pages = [
+        PageContent(
+            page_number=1,
+            raw_text=f"{md_text}\n\n{flat_table_text}".strip(),
+            layout_mode="mixed_visual" if visual_regions else "single_column",
+        )
+    ]
+    tree = build_markdown_tree(doc_id, page_chunks)
+    _attach_section_ids_to_pages(tree, pages)
+
+    entities: list[GraphEntity] = []
+    edges: list[GraphEdge] = []
+    for node in iter_tree_nodes(tree):
+        if node.text:
+            ext_ents, ext_edges = extract_graph_from_text(
+                doc_id, node.page_start, node.node_id, node.breadcrumb, node.text
+            )
+            entities.extend(ext_ents)
+            edges.extend(ext_edges)
+    t_ents, t_edges = _extract_graph_from_visual_tables(doc_id, visual_regions)
+    entities.extend(t_ents)
+    edges.extend(t_edges)
+
+    return DocumentRecord(
+        doc_id=doc_id,
+        title=title,
+        source_path=str(src),
+        doc_type="html",
+        page_count=1,
         pages=pages,
         tree=tree,
         visual_regions=visual_regions,
