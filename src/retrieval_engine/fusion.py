@@ -70,7 +70,8 @@ def fuse_evidence(
         item: EvidenceItem = slot["item"]
         # Cross-adapter corroboration bonus when multiple retrieval views agree on the same anchor
         corroboration = 0.04 * max(0, len(slot["strategies"]) - 1)
-        item.score = round(float(slot["fused_score"] + corroboration), 4)
+        visual_boost = 0.06 if (item.visual_region_id and routing.weights.get("visual", 0.0) >= 0.24) else 0.0
+        item.score = round(float(slot["fused_score"] + corroboration + visual_boost), 4)
         item.metadata["contributing_strategies"] = sorted(slot["strategies"])
         if len(slot["snippets"]) > 1:
             item.snippet = " | ".join(slot["snippets"][:2])

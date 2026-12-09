@@ -138,5 +138,33 @@
       {"doc_id": "security_compliance_matrix", "page_number": 2, "region_id": "sec_matrix-p2-table-1"}
     ],
     "expected_facts": ["Sentinel-Watchdog", "60 seconds"]
+  },
+  {
+    "id": "q-16",
+    "category": "multi_hop",
+    "query": "Which team owns the component that enforces SOC2-CC6.1 and also handles encryption for Auth-Token-Service?",
+    "expected_targets": [
+      {"doc_id": "security_compliance_matrix", "page_number": 1}
+    ],
+    "expected_facts": ["Vault-KMS", "SecOps-Governance-Team", "Auth-Token-Service"]
+  },
+  {
+    "id": "q-17",
+    "category": "visual_layout",
+    "query": "In the Follow-Up Action Items table of Incident INC-408, which team owns ACT-408-3 and what is its deliverable?",
+    "expected_targets": [
+      {"doc_id": "incident_postmortem_inc_408", "page_number": 2, "region_id": "incident_postmortem_inc_408-p2-table-1"}
+    ],
+    "expected_facts": ["Traffic-Infra-Team", "Envoy-Edge-Proxy"]
+  },
+  {
+    "id": "q-18",
+    "category": "structural",
+    "query": "Under Capacity Planning Notes in the Regional SLA Targets section, how much warm headroom does Production EU-Central maintain?",
+    "expected_targets": [
+      {"doc_id": "platform_architecture_spec", "page_number": 3}
+    ],
+    "expected_facts": ["35%", "85 ms"],
+    "expected_breadcrumb_substring": "Capacity Planning Notes"
   }
 ]

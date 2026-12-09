@@ -24,6 +24,6 @@ def test_evaluation_harness_generates_json_and_markdown_reports(tmp_path: Path) 
     parsed = json.loads(json_report.read_text(encoding="utf-8"))
     for key in ("baseline", "tree", "graph", "hippo", "visual", "hybrid"):
         assert key in parsed["overall"]
-        assert parsed["overall"][key]["query_count"] == 15
+        assert parsed["overall"][key]["query_count"] == 18
     assert summary["overall"]["hybrid"]["citation_accuracy"] > summary["overall"]["baseline"]["citation_accuracy"]
     assert "Single-Paradigm Ablation" in md_report.read_text(encoding="utf-8")

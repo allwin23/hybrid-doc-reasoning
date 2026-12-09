@@ -59,9 +59,9 @@ class QueryRouter:
 
         # Base priors keep all four paradigms active in hybrid mode while amplifying dominant signals
         raw_tree = 0.24 + 0.16 * min(3, len(struct_hits))
-        raw_graph = 0.24 + 0.17 * min(3, len(hop_hits))
-        raw_hippo = 0.22 + 0.15 * min(3, len(hop_hits))
-        raw_visual = 0.24 + 0.18 * min(3, len(vis_hits))
+        raw_graph = 0.24 + 0.16 * min(3, len(hop_hits))
+        raw_hippo = 0.22 + 0.14 * min(3, len(hop_hits))
+        raw_visual = 0.25 + 0.21 * min(3, len(vis_hits))
 
         reasons: list[str] = []
         if struct_hits:

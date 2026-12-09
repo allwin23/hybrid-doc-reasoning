@@ -18,4 +18,5 @@ upstream/
 
 # Ephemeral runtime artifacts (keep committed fixtures and eval reports)
 data/
+staticfiles/
 *.log

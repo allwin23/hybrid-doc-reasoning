@@ -30,16 +30,20 @@ python manage.py migrate
 ```bash
 python manage.py runserver 0.0.0.0:8000
 ```
-- **Workbench UI:** `http://127.0.0.1:8000/` (4-paradigm query inspector, routing weight bars, PPR trails, rendered page PNG cards, live upload, ORM query history)
-- **Corpus Explorer:** `http://127.0.0.1:8000/corpus/` (browse/inspect/delete ingested documents, section trees, KG edges, and rendered pages)
+- **Workbench UI:** `http://127.0.0.1:8000/` (4-paradigm query inspector, collection selector, citation verification badge, routing weight bars, PPR trails, rendered page PNG cards, live upload, ORM query history)
+- **Corpus Explorer:** `http://127.0.0.1:8000/corpus/` (search/filter by collection & format, inspect/delete ingested documents, section trees, KG edges, and rendered pages)
+- **Graph Explorer:** `http://127.0.0.1:8000/graph/` (interactive SVG Knowledge Graph & multi-hop subgraph explorer)
+- **Ingestion Jobs Monitor:** `http://127.0.0.1:8000/jobs/` (sync & background `IngestionJob` execution log)
 - **Django Admin:** `http://127.0.0.1:8000/admin/`
 - **REST JSON API:**
-  - `GET /api/health`
-  - `GET /api/documents` | `GET /api/documents/<doc_id>` | `DELETE /api/documents/<doc_id>`
-  - `POST /api/ingest` | `POST /api/ingest/upload`
-  - `POST /api/query` (`strategy`: `auto`, `hybrid`, `tree`, `graph`, `hippo`, `visual`, `baseline`)
-  - `GET /api/history`
-  - `GET /api/eval/summary` (`?run=true` to re-run benchmark and record `BenchmarkRun`)
+  - `GET /health/live` | `GET /health/ready` | `GET /api/health` | `GET /api/schema`
+  - `GET /api/documents` (`?q=&collection=&doc_type=&page=&page_size=`) | `GET,DELETE /api/documents/<doc_id>`
+  - `POST /api/ingest` (`collection`, `async_mode`) | `POST /api/ingest/upload`
+  - `GET /api/jobs` | `GET /api/jobs/<job_id>`
+  - `POST /api/query` (`strategy`, `collection`, returns `verification` & `abstained`)
+  - `GET /api/history` | `GET /api/traces/<trace_id>`
+  - `GET /api/graph/subgraph` (`?entity=&hops=`)
+  - `GET,POST /api/eval/summary` (`?run=true` to re-run benchmark and record `BenchmarkRun`)
 
 ### 3. Django Management Commands
 ```bash
@@ -55,7 +59,7 @@ python manage.py sync_index_db
 
 ## Measured Benchmark & Single-Paradigm Ablation (`evals/results/latest_eval.md`)
 
-Run locally against 4 multi-page fixture documents (9 pages, 6 visual regions, 45 graph nodes / 50 edges, 66 HippoRAG nodes) and 15 queries across `single_hop`, `structural`, `multi_hop`, and `visual_layout` categories:
+Run locally against 4 multi-page fixture documents (9 pages, 6 visual regions, 45 graph nodes / 50 edges, 66 HippoRAG nodes) and 18 queries across `single_hop`, `structural`, `multi_hop`, and `visual_layout` categories:
 
 ```bash
 PYTHONPATH=src:. python evals/runner.py --top-k 5
@@ -63,12 +67,12 @@ PYTHONPATH=src:. python evals/runner.py --top-k 5
 
 | Strategy | Hit@5 | Recall@5 | Fact Coverage | Citation Accuracy | p50 (ms) | p95 (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `baseline` (Flat Chunk) | 1.000 | 1.000 | 0.444 | 0.307 | 0.54 | 0.58 |
-| `tree` (PageIndex) | 0.667 | 0.600 | 0.667 | 0.640 | 1.08 | 1.20 |
-| `graph` (LightRAG) | 0.667 | 0.667 | 0.606 | 0.563 | 2.40 | 3.79 |
-| `hippo` (HippoRAG PPR) | 0.667 | 0.667 | 0.767 | 0.727 | 1.65 | 1.76 |
-| `visual` (ColPali MaxSim) | 0.400 | 0.400 | 0.756 | 0.711 | 0.96 | 2.41 |
-| **`hybrid` (Routed 4-Paradigm)** | **1.000** | **1.000** | **1.000** | **1.000** | **5.26** | **6.91** |
+| `baseline` (Flat Chunk) | 1.000 | 1.000 | 0.426 | 0.289 | 1.03 | 1.14 |
+| `tree` (PageIndex) | 0.667 | 0.611 | 0.722 | 0.678 | 1.68 | 1.78 |
+| `graph` (LightRAG) | 0.611 | 0.611 | 0.597 | 0.540 | 3.37 | 4.76 |
+| `hippo` (HippoRAG PPR) | 0.667 | 0.667 | 0.806 | 0.750 | 2.81 | 3.04 |
+| `visual` (ColPali MaxSim) | 0.444 | 0.444 | 0.750 | 0.702 | 1.88 | 1.94 |
+| **`hybrid` (Routed 4-Paradigm)** | **1.000** | **1.000** | **1.000** | **1.000** | **6.99** | **8.79** |
 
 ---
 

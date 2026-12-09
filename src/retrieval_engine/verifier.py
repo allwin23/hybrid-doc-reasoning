@@ -66,8 +66,9 @@ def verify_citations(
                     region_tokens.update(tokenize(" ".join(row)))
                 page_tokens = page_tokens | region_tokens
 
-        # Strip bracketed metadata prefix before checking source overlap
+        # Strip bracketed metadata prefix and graph edge arrow tokens before checking source overlap
         clean_excerpt = re.sub(r"^\[[^\]]+\]\s*", "", cit.excerpt)
+        clean_excerpt = re.sub(r"--\[[^\]]+\]-->", " ", clean_excerpt)
         excerpt_tokens = set(tokenize(clean_excerpt))
         # Graph/HippoRAG citations may span multiple pages; also allow doc-wide entity/edge evidence
         doc_wide_tokens = set(page_tokens)
