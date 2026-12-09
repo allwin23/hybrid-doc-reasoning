@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hybrid Document Reasoning Engine — Inspection Workbench</title>
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Hybrid Document Reasoning Engine</h1>
+      <p class="subtitle">PageIndex (Tree) · LightRAG (Graph) · ColPali (Visual-Layout) Unified Retrieval</p>
+    </div>
+    <div id="health-pill" class="pill">Loading status…</div>
+  </header>
+
+  <main class="container">
+    <section class="card query-panel">
+      <div class="controls-row">
+        <input id="query-input" type="text" placeholder="Ask a structural, multi-hop, or table/chart question…" />
+        <select id="strategy-select">
+          <option value="auto">Auto Router (Recommended)</option>
+          <option value="hybrid">Hybrid (Balanced)</option>
+          <option value="tree">Tree Only (PageIndex)</option>
+          <option value="graph">Graph Only (LightRAG)</option>
+          <option value="visual">Visual Only (ColPali)</option>
+          <option value="baseline">Baseline (Flat Chunk)</option>
+        </select>
+        <button id="run-btn" class="primary">Run Query</button>
+      </div>
+      <div class="presets-row">
+        <span>Presets:</span>
+        <button class="preset" data-q="Under the Regional Failover Policy section, what triggers automatic DNS drain for Edge-Router-EU?">Structural (PageIndex)</button>
+        <button class="preset" data-q="Trace which team owns the session cache datastore whose memory saturation caused Incident INC-408 when Auth-Token-Service fell back to Postgres.">Multi-Hop (LightRAG)</button>
+        <button class="preset" data-q="From the Cluster Latency & Monthly Cost Matrix table, what was the observed p99 latency and monthly cost for ColQwen-Inference-GPU in Q3 2026?">Visual Table (ColPali)</button>
+        <button class="preset" data-q="According to the Quarterly Inference Throughput vs Tail Latency Trend chart, how did throughput RPS and cache hit ratio change from Q1 to Q3?">Visual Chart (ColPali)</button>
+      </div>
+    </section>
+
+    <section class="grid-two">
+      <article class="card">
+        <h2>Grounded Answer & Citations</h2>
+        <div id="answer-box" class="answer-box">Submit a query above to inspect retrieval routing, citations, and latency.</div>
+        <div id="citations-list" class="stack"></div>
+      </article>
+
+      <article class="card">
+        <h2>Routing Weights & Latency Breakdown</h2>
+        <div id="routing-box" class="stack"></div>
+        <h3>Stage Latency (ms)</h3>
+        <div id="latency-box" class="stack"></div>
+      </article>
+    </section>
+
+    <section class="grid-three">
+      <article class="card">
+        <h2>Tree Sections (PageIndex)</h2>
+        <ul id="tree-paths" class="path-list"></ul>
+      </article>
+      <article class="card">
+        <h2>Graph Paths (LightRAG)</h2>
+        <ul id="graph-paths" class="path-list"></ul>
+      </article>
+      <article class="card">
+        <h2>Visual Regions (ColPali)</h2>
+        <div id="visual-hits" class="stack"></div>
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="eval-header">
+        <h2>Baseline vs. Hybrid Evaluation Summary</h2>
+        <button id="refresh-eval-btn">Re-Run Benchmark</button>
+      </div>
+      <div id="eval-summary" class="eval-grid">Loading evaluation summary…</div>
+    </section>
+  </main>
+
+  <script src="/ui/app.js"></script>
+</body>
+</html>
