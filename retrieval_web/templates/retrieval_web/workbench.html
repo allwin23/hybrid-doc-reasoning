@@ -20,6 +20,9 @@
       <option value="{{ col }}">{{ col }}</option>
       {% endfor %}
     </select>
+    <label class="muted" style="display:flex;align-items:center;gap:6px;">
+      <input id="stream-toggle" type="checkbox" /> Stream SSE
+    </label>
     <button id="run-btn" class="primary">Run Query</button>
   </div>
   <div class="presets-row">
@@ -78,16 +81,22 @@
   <article class="card">
     <div class="eval-header">
       <h2>Baseline vs. Hybrid Benchmark</h2>
-      <button id="refresh-eval-btn">Re-Run Benchmark</button>
+      <div style="display:flex;gap:8px;">
+        <a href="/api/eval/export.md"><button type="button">Export MD</button></a>
+        <button id="refresh-eval-btn">Re-Run Benchmark</button>
+      </div>
     </div>
     <div id="eval-summary" class="eval-grid">Loading evaluation summary…</div>
   </article>
 
   <article class="card">
-    <h2>Recent Query History (ORM)</h2>
+    <div class="eval-header">
+      <h2>Recent Query History (ORM)</h2>
+      <a href="/api/history/export.csv"><button type="button">Export CSV</button></a>
+    </div>
     <ul id="history-list" class="path-list">
       {% for q in recent_queries %}
-      <li><code>[{{ q.query_intent }}]</code> {{ q.query_text|truncatechars:72 }} <span class="muted">({{ q.total_ms|floatformat:2 }} ms)</span></li>
+      <li><a href="{% url 'retrieval_web:trace_detail' q.id %}" class="brand-link"><code>[{{ q.query_intent }}]</code> {{ q.query_text|truncatechars:72 }}</a> <span class="muted">({{ q.total_ms|floatformat:2 }} ms)</span></li>
       {% empty %}
       <li class="muted">No persisted queries yet.</li>
       {% endfor %}

@@ -22,30 +22,8 @@ function renderBar(label, value, maxVal, unit = "") {
   `;
 }
 
-async function runQuery() {
-  const query = document.getElementById("query-input").value.trim();
-  const strategy = document.getElementById("strategy-select").value;
-  const collectionEl = document.getElementById("collection-select");
-  const collection = collectionEl ? collectionEl.value : "";
-  if (!query) return;
-
+function renderQueryResponse(data) {
   const answerBox = document.getElementById("answer-box");
-  answerBox.textContent = "Retrieving and fusing 4-paradigm evidence…";
-
-  const bodyPayload = { query, strategy, top_k: 5 };
-  if (collection) bodyPayload.collection = collection;
-
-  const res = await fetch("/api/query", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(bodyPayload),
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    answerBox.textContent = data.error || "Query failed";
-    return;
-  }
-
   answerBox.textContent = data.answer;
   const badge = document.getElementById("verification-badge");
   if (badge && data.verification) {
@@ -70,7 +48,7 @@ async function runQuery() {
   const routingEl = document.getElementById("routing-box");
   const w = data.routing.weights;
   routingEl.innerHTML =
-    `<div><strong>Intent:</strong> <code>${data.routing.query_intent}</code></div>` +
+    `<div><strong>Intent:</strong> <code>${data.routing.query_intent}</code> ${data.cache_hit ? "<span class='pill'>cache hit</span>" : ""}</div>` +
     renderBar("Tree", (w.tree || 0).toFixed(2), 1) +
     renderBar("Graph", (w.graph || 0).toFixed(2), 1) +
     renderBar("HippoRAG", (w.hippo || 0).toFixed(2), 1) +
@@ -112,13 +90,65 @@ async function runQuery() {
   refreshHistory();
 }
 
+async function runQuery() {
+  const query = document.getElementById("query-input").value.trim();
+  const strategy = document.getElementById("strategy-select").value;
+  const collectionEl = document.getElementById("collection-select");
+  const collection = collectionEl ? collectionEl.value : "";
+  const streamMode = document.getElementById("stream-toggle")?.checked;
+  if (!query) return;
+
+  const answerBox = document.getElementById("answer-box");
+  answerBox.textContent = "Retrieving and fusing 4-paradigm evidence…";
+
+  if (streamMode) {
+    const params = new URLSearchParams({ query, strategy, top_k: "5" });
+    if (collection) params.set("collection", collection);
+    const es = new EventSource(`/api/query/stream?${params.toString()}`);
+    const stages = [];
+    es.addEventListener("routing", (e) => {
+      const p = JSON.parse(e.data);
+      stages.push(`routing (${p.routing.query_intent}, ${p.routing_ms}ms)`);
+      answerBox.textContent = stages.join(" -> ");
+    });
+    es.addEventListener("adapter", (e) => {
+      const p = JSON.parse(e.data);
+      stages.push(`${p.strategy}: ${p.hit_count} hits (${p.latency_ms}ms)`);
+      answerBox.textContent = stages.join(" -> ");
+    });
+    es.addEventListener("done", (e) => {
+      es.close();
+      renderQueryResponse(JSON.parse(e.data));
+    });
+    es.onerror = () => {
+      es.close();
+    };
+    return;
+  }
+
+  const bodyPayload = { query, strategy, top_k: 5 };
+  if (collection) bodyPayload.collection = collection;
+
+  const res = await fetch("/api/query", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(bodyPayload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    answerBox.textContent = data.error || "Query failed";
+    return;
+  }
+  renderQueryResponse(data);
+}
+
 async function refreshHistory() {
   const histEl = document.getElementById("history-list");
   if (!histEl) return;
   const res = await fetch("/api/history?limit=8");
   const data = await res.json();
   histEl.innerHTML = (data.history || [])
-    .map((h) => `<li><code>[${h.query_intent}]</code> ${h.query.slice(0, 72)} <span class="muted">(${h.total_ms.toFixed(2)} ms)</span></li>`)
+    .map((h) => `<li><a href="/traces/${h.id}/" class="brand-link"><code>[${h.query_intent}]</code> ${h.query.slice(0, 72)}</a> <span class="muted">(${h.total_ms.toFixed(2)} ms)</span></li>`)
     .join("");
 }
 
