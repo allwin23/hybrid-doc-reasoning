@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from pathlib import Path
 from typing import Any
@@ -143,6 +145,12 @@ def jobs_monitor(request: HttpRequest) -> HttpResponse:
     get_engine()
     jobs = list(IngestionJob.objects.all()[:30])
     return render(request, "retrieval_web/jobs.html", {"jobs": jobs})
+
+
+@require_GET
+def trace_detail(request: HttpRequest, trace_id: int) -> HttpResponse:
+    trace = get_object_or_404(QueryRunLog, id=trace_id)
+    return render(request, "retrieval_web/trace_detail.html", {"trace": trace})
 
 
 @require_GET
@@ -650,6 +658,60 @@ def trace_detail_api(request: HttpRequest, trace_id: int) -> JsonResponse:
             "created_at": row.created_at.isoformat(),
         }
     )
+
+
+@require_GET
+def history_export_csv(request: HttpRequest) -> HttpResponse:
+    _, err = authorize_api_request(request)
+    if err is not None:
+        return err
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "id",
+            "created_at",
+            "collection",
+            "strategy_requested",
+            "query_intent",
+            "grounding_score",
+            "abstained",
+            "total_ms",
+            "estimated_tokens",
+            "query",
+        ]
+    )
+    for row in QueryRunLog.objects.all()[:500]:
+        writer.writerow(
+            [
+                row.id,
+                row.created_at.isoformat(),
+                row.collection,
+                row.strategy_requested,
+                row.query_intent,
+                row.grounding_score,
+                row.abstained,
+                row.total_ms,
+                row.estimated_tokens,
+                row.query_text,
+            ]
+        )
+    resp = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = 'attachment; filename="query_history.csv"'
+    return resp
+
+
+@require_GET
+def eval_export_markdown(request: HttpRequest) -> HttpResponse:
+    _, err = authorize_api_request(request)
+    if err is not None:
+        return err
+    md_path = Path(django_settings.BASE_DIR) / "evals" / "results" / "latest_eval.md"
+    if not md_path.exists():
+        run_and_record_benchmark(top_k=5)
+    resp = HttpResponse(md_path.read_text(encoding="utf-8"), content_type="text/markdown; charset=utf-8")
+    resp["Content-Disposition"] = 'attachment; filename="evaluation_report.md"'
+    return resp
 
 
 @require_GET
