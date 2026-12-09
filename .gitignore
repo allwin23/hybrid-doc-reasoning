@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Environment & secrets
+.env
+.env.local
+
+# Upstream reference clones (kept isolated locally; see UPSTREAM_LICENSES.md & scripts/clone_upstreams.sh)
+upstream/
+
+# Ephemeral runtime artifacts (keep committed fixtures and eval reports)
+data/uploads/
+data/index_cache/
+*.log

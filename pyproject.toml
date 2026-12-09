@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hybrid-doc-reasoning"
+version = "0.1.0"
+description = "Unified structural (PageIndex), graph (LightRAG), and visual-layout (ColPali) document retrieval and reasoning engine"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "pydantic>=2.8.0",
+    "httpx>=0.27.0",
+    "networkx>=3.3",
+    "numpy>=1.26.0",
+    "pillow>=10.0.0",
+    "pypdf>=5.0.0",
+    "python-multipart>=0.0.12",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+hdr-engine = "retrieval_engine.engine:main"
+hdr-eval = "evals.runner:main"
+
+[tool.setuptools.packages.find]
+where = ["src", "."]
+include = ["retrieval_engine*", "api*", "evals*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
