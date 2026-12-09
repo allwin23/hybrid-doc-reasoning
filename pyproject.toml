@@ -10,6 +10,7 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
+    "django>=5.2",
     "fastapi>=0.115.0",
     "uvicorn>=0.32.0",
     "pydantic>=2.8.0",
@@ -24,6 +25,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
+    "pytest-django>=4.9",
 ]
 
 [project.scripts]
@@ -32,8 +34,9 @@ hdr-eval = "evals.runner:main"
 
 [tool.setuptools.packages.find]
 where = ["src", "."]
-include = ["retrieval_engine*", "api*", "evals*"]
+include = ["retrieval_engine*", "api*", "evals*", "django_app*", "retrieval_web*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+DJANGO_SETTINGS_MODULE = "django_app.settings"
