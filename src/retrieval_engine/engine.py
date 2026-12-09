@@ -190,9 +190,9 @@ class HybridRetrievalEngine:
         ts = time.perf_counter()
         q_toks = set(tokenize(query_text))
         abstained = False
-        if not fused:
+        if not fused or not q_toks:
             abstained = True
-        elif q_toks:
+        else:
             top_text_toks: set[str] = set()
             for item in fused[:3]:
                 top_text_toks.update(tokenize(item.snippet))
