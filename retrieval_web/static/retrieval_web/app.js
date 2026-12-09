@@ -25,15 +25,20 @@ function renderBar(label, value, maxVal, unit = "") {
 async function runQuery() {
   const query = document.getElementById("query-input").value.trim();
   const strategy = document.getElementById("strategy-select").value;
+  const collectionEl = document.getElementById("collection-select");
+  const collection = collectionEl ? collectionEl.value : "";
   if (!query) return;
 
   const answerBox = document.getElementById("answer-box");
   answerBox.textContent = "Retrieving and fusing 4-paradigm evidence…";
 
+  const bodyPayload = { query, strategy, top_k: 5 };
+  if (collection) bodyPayload.collection = collection;
+
   const res = await fetch("/api/query", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query, strategy, top_k: 5 }),
+    body: JSON.stringify(bodyPayload),
   });
   const data = await res.json();
   if (!res.ok) {
@@ -42,6 +47,14 @@ async function runQuery() {
   }
 
   answerBox.textContent = data.answer;
+  const badge = document.getElementById("verification-badge");
+  if (badge && data.verification) {
+    if (data.abstained) {
+      badge.textContent = "Abstained (Out-of-Domain)";
+    } else {
+      badge.textContent = `Verified ${data.verification.verified_citations}/${data.verification.total_citations} (${(data.verification.grounding_score * 100).toFixed(0)}%)`;
+    }
+  }
 
   const citesEl = document.getElementById("citations-list");
   citesEl.innerHTML = data.citations
@@ -111,10 +124,14 @@ async function refreshHistory() {
 
 async function uploadDocument() {
   const input = document.getElementById("upload-file");
+  const colInput = document.getElementById("upload-collection");
   const statusEl = document.getElementById("upload-status");
   if (!input.files.length) return;
   const form = new FormData();
   form.append("file", input.files[0]);
+  if (colInput && colInput.value.trim()) {
+    form.append("collection", colInput.value.trim());
+  }
   statusEl.textContent = "Ingesting & syncing ORM…";
   const res = await fetch("/api/ingest/upload", { method: "POST", body: form });
   const data = await res.json();

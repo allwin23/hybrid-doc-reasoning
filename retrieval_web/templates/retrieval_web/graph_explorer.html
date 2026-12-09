@@ -1,0 +1,73 @@
+{% extends "retrieval_web/base.html" %}
+{% block title %}Knowledge Graph Explorer — Hybrid Document Reasoning{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h2>Interactive Knowledge Graph & HippoRAG Subgraph Explorer</h2>
+  <form method="get" class="controls-row">
+    <input type="text" name="entity" value="{{ entity_query }}" placeholder="Filter seed entity (e.g. Redis-Cluster-EU, Auth-Token-Service, Vault-KMS)…" />
+    <select name="hops">
+      <option value="1" {% if hops == 1 %}selected{% endif %}>1 Hop</option>
+      <option value="2" {% if hops == 2 %}selected{% endif %}>2 Hops</option>
+      <option value="3" {% if hops == 3 %}selected{% endif %}>3 Hops</option>
+    </select>
+    <button type="submit" class="primary">Explore Subgraph</button>
+  </form>
+</section>
+
+<section class="grid-two">
+  <article class="card">
+    <h2>Subgraph Topology ({{ subgraph.nodes|length }} nodes · {{ subgraph.edges|length }} edges)</h2>
+    <svg id="kg-svg" viewBox="0 0 700 460" style="width:100%;background:#090f1c;border:1px solid #1e2d4a;border-radius:8px;"></svg>
+  </article>
+  <article class="card">
+    <h2>Relation Edges</h2>
+    <ul class="path-list">
+      {% for edge in subgraph.edges %}
+      <li><code>{{ edge.source }} --[{{ edge.relation }}]--> {{ edge.target }}</code> <span class="muted">({{ edge.doc_id }} p.{{ edge.page_number }})</span></li>
+      {% empty %}
+      <li class="muted">No edges matched.</li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{{ subgraph|json_script:"subgraph-data" }}
+<script>
+(function () {
+  const data = JSON.parse(document.getElementById("subgraph-data").textContent);
+  const svg = document.getElementById("kg-svg");
+  if (!svg || !data.nodes.length) return;
+  const cx = 350, cy = 230, r = 175;
+  const pos = {};
+  data.nodes.forEach((n, i) => {
+    const angle = (2 * Math.PI * i) / data.nodes.length;
+    pos[n.id] = { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle), node: n };
+  });
+  const ns = "http://www.w3.org/2000/svg";
+  data.edges.forEach((e) => {
+    const a = pos[e.source], b = pos[e.target];
+    if (!a || !b) return;
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", a.x); line.setAttribute("y1", a.y);
+    line.setAttribute("x2", b.x); line.setAttribute("y2", b.y);
+    line.setAttribute("stroke", "#334155"); line.setAttribute("stroke-width", "1.5");
+    svg.appendChild(line);
+  });
+  Object.values(pos).forEach(({ x, y, node }) => {
+    const c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", x); c.setAttribute("cy", y);
+    c.setAttribute("r", node.is_seed ? 11 : 7);
+    c.setAttribute("fill", node.is_seed ? "#38bdf8" : "#a78bfa");
+    svg.appendChild(c);
+    const t = document.createElementNS(ns, "text");
+    t.setAttribute("x", x + 12); t.setAttribute("y", y + 4);
+    t.setAttribute("fill", "#e2e8f0"); t.setAttribute("font-size", "10");
+    t.textContent = node.id.slice(0, 26);
+    svg.appendChild(t);
+  });
+})();
+</script>
+{% endblock %}

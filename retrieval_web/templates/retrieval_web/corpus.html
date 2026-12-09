@@ -4,10 +4,27 @@
 {% block content %}
 <section class="card">
   <h2>Indexed Corpus ({{ documents|length }} Documents)</h2>
+  <form method="get" class="controls-row" style="margin-bottom:14px;">
+    <input type="text" name="q" value="{{ q_filter }}" placeholder="Search by doc_id or title…" />
+    <select name="collection">
+      <option value="">All Collections</option>
+      {% for col in collections %}
+      <option value="{{ col }}" {% if col == collection_filter %}selected{% endif %}>{{ col }}</option>
+      {% endfor %}
+    </select>
+    <select name="doc_type">
+      <option value="">All Formats</option>
+      <option value="markdown" {% if doc_type_filter == "markdown" %}selected{% endif %}>markdown</option>
+      <option value="structured_json" {% if doc_type_filter == "structured_json" %}selected{% endif %}>structured_json</option>
+      <option value="pdf" {% if doc_type_filter == "pdf" %}selected{% endif %}>pdf</option>
+    </select>
+    <button type="submit" class="primary">Filter</button>
+  </form>
   <table>
     <thead>
       <tr>
         <th>Document ID</th>
+        <th>Collection</th>
         <th>Title</th>
         <th>Format</th>
         <th>Pages</th>
@@ -21,6 +38,7 @@
       {% for doc in documents %}
       <tr id="doc-row-{{ doc.doc_id }}">
         <td><a href="{% url 'retrieval_web:document_detail' doc.doc_id %}" class="brand-link">{{ doc.doc_id }}</a></td>
+        <td><code>{{ doc.collection }}</code></td>
         <td>{{ doc.title }}</td>
         <td><code>{{ doc.doc_type }}</code></td>
         <td>{{ doc.page_count }}</td>
@@ -30,7 +48,7 @@
         <td><button type="button" class="delete-doc-btn" data-doc-id="{{ doc.doc_id }}">Delete</button></td>
       </tr>
       {% empty %}
-      <tr><td colspan="8" class="muted">No documents indexed.</td></tr>
+      <tr><td colspan="9" class="muted">No documents match the current filters.</td></tr>
       {% endfor %}
     </tbody>
   </table>

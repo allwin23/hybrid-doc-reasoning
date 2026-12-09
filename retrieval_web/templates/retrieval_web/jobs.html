@@ -1,0 +1,36 @@
+{% extends "retrieval_web/base.html" %}
+{% block title %}Ingestion Jobs — Hybrid Document Reasoning{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h2>Background & Sync Ingestion Jobs ({{ jobs|length }})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Job ID</th>
+        <th>Collection</th>
+        <th>Status</th>
+        <th>Documents</th>
+        <th>Duration (ms)</th>
+        <th>Source</th>
+        <th>Error</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for job in jobs %}
+      <tr>
+        <td><code>{{ job.job_id }}</code></td>
+        <td><code>{{ job.collection }}</code></td>
+        <td><code>{{ job.status }}</code></td>
+        <td>{{ job.document_count }}</td>
+        <td>{{ job.duration_ms|floatformat:2 }}</td>
+        <td>{{ job.source_description|truncatechars:60 }}</td>
+        <td class="muted">{{ job.error_message|default:"—" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="muted">No ingestion jobs recorded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

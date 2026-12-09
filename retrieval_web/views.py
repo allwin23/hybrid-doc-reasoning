@@ -1,4 +1,4 @@
-"""Django views for the interactive workbench, corpus explorer, and JSON REST API."""
+"""Django views for the interactive workbench, KG explorer, job monitor, and JSON REST API."""
 
 from __future__ import annotations
 
@@ -7,16 +7,21 @@ from pathlib import Path
 from typing import Any
 
 from django.conf import settings as django_settings
+from django.core.paginator import Paginator
+from django.db import connection
+from django.db.models import Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from retrieval_web.models import BenchmarkRun, IndexedDocument, QueryRunLog
+from retrieval_web.models import BenchmarkRun, IndexedDocument, IngestionJob, QueryRunLog
 from retrieval_web.services import (
     delete_document_and_sync,
+    enqueue_async_ingest,
     execute_and_log_query,
     get_engine,
+    get_graph_subgraph,
     ingest_and_sync,
     run_and_record_benchmark,
 )
@@ -37,11 +42,23 @@ def _parse_json_body(request: HttpRequest) -> dict[str, Any]:
     return data
 
 
+def _parse_int_param(request: HttpRequest, name: str, default: int, min_val: int, max_val: int) -> int:
+    raw = request.GET.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        val = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"`{name}` must be an integer.") from exc
+    return max(min_val, min(max_val, val))
+
+
 @require_GET
 def workbench(request: HttpRequest) -> HttpResponse:
     engine = get_engine()
     recent_queries = list(QueryRunLog.objects.all()[:8])
     documents = list(IndexedDocument.objects.all())
+    collections = sorted({d.collection for d in documents} | {"default"})
     latest_bench = BenchmarkRun.objects.first()
     eval_summary = latest_bench.summary_json if latest_bench else _load_disk_eval_summary()
     return render(
@@ -50,6 +67,7 @@ def workbench(request: HttpRequest) -> HttpResponse:
         {
             "stats": engine.stats(),
             "documents": documents,
+            "collections": collections,
             "recent_queries": recent_queries,
             "eval_summary": eval_summary,
         },
@@ -59,11 +77,28 @@ def workbench(request: HttpRequest) -> HttpResponse:
 @require_GET
 def corpus_explorer(request: HttpRequest) -> HttpResponse:
     get_engine()
-    documents = list(IndexedDocument.objects.prefetch_related("pages", "tree_nodes", "visual_regions").all())
+    qs = IndexedDocument.objects.prefetch_related("pages", "tree_nodes", "visual_regions").all()
+    q_filter = request.GET.get("q", "").strip()
+    collection_filter = request.GET.get("collection", "").strip()
+    doc_type_filter = request.GET.get("doc_type", "").strip()
+    if q_filter:
+        qs = qs.filter(Q(doc_id__icontains=q_filter) | Q(title__icontains=q_filter))
+    if collection_filter:
+        qs = qs.filter(collection=collection_filter)
+    if doc_type_filter:
+        qs = qs.filter(doc_type=doc_type_filter)
+
+    all_collections = sorted(set(IndexedDocument.objects.values_list("collection", flat=True)) | {"default"})
     return render(
         request,
         "retrieval_web/corpus.html",
-        {"documents": documents},
+        {
+            "documents": list(qs),
+            "collections": all_collections,
+            "q_filter": q_filter,
+            "collection_filter": collection_filter,
+            "doc_type_filter": doc_type_filter,
+        },
     )
 
 
@@ -86,6 +121,46 @@ def document_detail(request: HttpRequest, doc_id: str) -> HttpResponse:
 
 
 @require_GET
+def graph_explorer(request: HttpRequest) -> HttpResponse:
+    get_engine()
+    entity = request.GET.get("entity", "").strip()
+    try:
+        hops = _parse_int_param(request, "hops", default=2, min_val=1, max_val=3)
+    except ValueError:
+        hops = 2
+    subgraph = get_graph_subgraph(entity_query=entity, hops=hops)
+    return render(
+        request,
+        "retrieval_web/graph_explorer.html",
+        {"subgraph": subgraph, "entity_query": entity, "hops": hops},
+    )
+
+
+@require_GET
+def jobs_monitor(request: HttpRequest) -> HttpResponse:
+    get_engine()
+    jobs = list(IngestionJob.objects.all()[:30])
+    return render(request, "retrieval_web/jobs.html", {"jobs": jobs})
+
+
+@require_GET
+def health_live(request: HttpRequest) -> JsonResponse:
+    return JsonResponse({"status": "alive", "framework": "django"})
+
+
+@require_GET
+def health_ready(request: HttpRequest) -> JsonResponse:
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        engine = get_engine()
+        return JsonResponse({"status": "ready", "framework": "django", "stats": engine.stats()})
+    except Exception as exc:
+        return JsonResponse({"status": "not_ready", "error": str(exc)}, status=503)
+
+
+@require_GET
 def health_api(request: HttpRequest) -> JsonResponse:
     engine = get_engine()
     return JsonResponse(
@@ -97,7 +172,35 @@ def health_api(request: HttpRequest) -> JsonResponse:
                 "documents": IndexedDocument.objects.count(),
                 "query_logs": QueryRunLog.objects.count(),
                 "benchmark_runs": BenchmarkRun.objects.count(),
+                "ingestion_jobs": IngestionJob.objects.count(),
             },
+        }
+    )
+
+
+@require_GET
+def schema_api(request: HttpRequest) -> JsonResponse:
+    return JsonResponse(
+        {
+            "service": "Hybrid Document Reasoning Engine (Django)",
+            "version": "0.2.0",
+            "paradigms": ["PageIndex (tree)", "LightRAG (graph)", "HippoRAG (ppr)", "ColPali (visual)"],
+            "endpoints": [
+                {"method": "GET", "path": "/health/live", "summary": "Liveness probe"},
+                {"method": "GET", "path": "/health/ready", "summary": "Readiness probe (DB + index)"},
+                {"method": "GET", "path": "/api/health", "summary": "Corpus and DB diagnostics"},
+                {"method": "GET", "path": "/api/documents", "summary": "List/search/paginate documents"},
+                {"method": "GET,DELETE", "path": "/api/documents/<doc_id>", "summary": "Inspect or delete document"},
+                {"method": "POST", "path": "/api/ingest", "summary": "Ingest paths or fixtures (sync/async)"},
+                {"method": "POST", "path": "/api/ingest/upload", "summary": "Upload & ingest document"},
+                {"method": "GET", "path": "/api/jobs", "summary": "List ingestion jobs"},
+                {"method": "GET", "path": "/api/jobs/<job_id>", "summary": "Check ingestion job status"},
+                {"method": "POST", "path": "/api/query", "summary": "Run 4-paradigm query with citation verification"},
+                {"method": "GET", "path": "/api/history", "summary": "Paginated query history"},
+                {"method": "GET", "path": "/api/traces/<trace_id>", "summary": "Inspect persisted query trace"},
+                {"method": "GET", "path": "/api/graph/subgraph", "summary": "Query interactive KG subgraph"},
+                {"method": "GET,POST", "path": "/api/eval/summary", "summary": "Load or run benchmark ablation"},
+            ],
         }
     )
 
@@ -105,20 +208,48 @@ def health_api(request: HttpRequest) -> JsonResponse:
 @require_GET
 def documents_api(request: HttpRequest) -> JsonResponse:
     get_engine()
+    try:
+        page_num = _parse_int_param(request, "page", default=1, min_val=1, max_val=1000)
+        page_size = _parse_int_param(request, "page_size", default=20, min_val=1, max_val=100)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+    qs = IndexedDocument.objects.all()
+    q_filter = request.GET.get("q", "").strip()
+    collection = request.GET.get("collection", "").strip()
+    doc_type = request.GET.get("doc_type", "").strip()
+    if q_filter:
+        qs = qs.filter(Q(doc_id__icontains=q_filter) | Q(title__icontains=q_filter))
+    if collection:
+        qs = qs.filter(collection=collection)
+    if doc_type:
+        qs = qs.filter(doc_type=doc_type)
+
+    paginator = Paginator(qs, page_size)
+    page_obj = paginator.get_page(page_num)
     docs = [
         {
             "doc_id": d.doc_id,
             "title": d.title,
             "doc_type": d.doc_type,
+            "collection": d.collection,
             "page_count": d.page_count,
             "tree_node_count": d.tree_node_count,
             "visual_region_count": d.visual_region_count,
             "entity_count": d.entity_count,
             "edge_count": d.edge_count,
         }
-        for d in IndexedDocument.objects.all()
+        for d in page_obj.object_list
     ]
-    return JsonResponse({"documents": docs})
+    return JsonResponse(
+        {
+            "total": paginator.count,
+            "page": page_obj.number,
+            "page_size": page_size,
+            "num_pages": paginator.num_pages,
+            "documents": docs,
+        }
+    )
 
 
 @csrf_exempt
@@ -136,6 +267,7 @@ def document_detail_api(request: HttpRequest, doc_id: str) -> JsonResponse:
             "doc_id": doc.doc_id,
             "title": doc.title,
             "doc_type": doc.doc_type,
+            "collection": doc.collection,
             "page_count": doc.page_count,
             "tree_nodes": list(
                 doc.tree_nodes.values("node_id", "title", "level", "breadcrumb", "page_start", "page_end", "token_count")
@@ -156,6 +288,9 @@ def ingest_api(request: HttpRequest) -> JsonResponse:
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
 
+    collection = str(payload.get("collection") or "default").strip() or "default"
+    async_mode = bool(payload.get("async_mode", False))
+
     targets: list[str | Path] = []
     if payload.get("use_fixtures"):
         targets.append(Path(django_settings.BASE_DIR) / "fixtures" / "docs")
@@ -167,8 +302,12 @@ def ingest_api(request: HttpRequest) -> JsonResponse:
     if not targets:
         return JsonResponse({"error": "Provide `paths` or set `use_fixtures=true`."}, status=400)
 
+    if async_mode:
+        job = enqueue_async_ingest(targets, collection=collection)
+        return JsonResponse({"job_id": job.job_id, "status": job.status, "collection": job.collection}, status=202)
+
     try:
-        docs = ingest_and_sync(targets)
+        docs = ingest_and_sync(targets, collection=collection)
     except FileNotFoundError as exc:
         return JsonResponse({"error": str(exc)}, status=404)
     except ValueError as exc:
@@ -180,6 +319,7 @@ def ingest_api(request: HttpRequest) -> JsonResponse:
                 {
                     "doc_id": d.doc_id,
                     "title": d.title,
+                    "collection": d.collection,
                     "pages": d.page_count,
                     "visual_regions": len(d.visual_regions),
                 }
@@ -197,6 +337,7 @@ def ingest_upload_api(request: HttpRequest) -> JsonResponse:
     if uploaded is None:
         return JsonResponse({"error": "Missing multipart file field `file`."}, status=400)
 
+    collection = str(request.POST.get("collection") or "default").strip() or "default"
     safe_name = Path(uploaded.name or "document.md").name
     ext = Path(safe_name).suffix.lower()
     if ext not in ALLOWED_UPLOAD_EXTENSIONS:
@@ -215,7 +356,7 @@ def ingest_upload_api(request: HttpRequest) -> JsonResponse:
             out.write(chunk)
 
     try:
-        docs = ingest_and_sync([dest])
+        docs = ingest_and_sync([dest], collection=collection)
     except ValueError as exc:
         if dest.exists():
             dest.unlink()
@@ -223,8 +364,51 @@ def ingest_upload_api(request: HttpRequest) -> JsonResponse:
 
     return JsonResponse(
         {
-            "ingested": [{"doc_id": d.doc_id, "title": d.title, "pages": d.page_count} for d in docs],
+            "ingested": [
+                {"doc_id": d.doc_id, "title": d.title, "collection": d.collection, "pages": d.page_count}
+                for d in docs
+            ],
             "stats": get_engine().stats(),
+        }
+    )
+
+
+@require_GET
+def jobs_api(request: HttpRequest) -> JsonResponse:
+    try:
+        limit = _parse_int_param(request, "limit", default=20, min_val=1, max_val=100)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    rows = [
+        {
+            "job_id": j.job_id,
+            "collection": j.collection,
+            "status": j.status,
+            "document_count": j.document_count,
+            "duration_ms": j.duration_ms,
+            "error_message": j.error_message,
+            "created_at": j.created_at.isoformat(),
+            "finished_at": j.finished_at.isoformat() if j.finished_at else None,
+        }
+        for j in IngestionJob.objects.all()[:limit]
+    ]
+    return JsonResponse({"jobs": rows})
+
+
+@require_GET
+def job_detail_api(request: HttpRequest, job_id: str) -> JsonResponse:
+    job = get_object_or_404(IngestionJob, job_id=job_id)
+    return JsonResponse(
+        {
+            "job_id": job.job_id,
+            "collection": job.collection,
+            "source_description": job.source_description,
+            "status": job.status,
+            "document_count": job.document_count,
+            "duration_ms": job.duration_ms,
+            "error_message": job.error_message,
+            "created_at": job.created_at.isoformat(),
+            "finished_at": job.finished_at.isoformat() if job.finished_at else None,
         }
     )
 
@@ -245,36 +429,87 @@ def query_api(request: HttpRequest) -> JsonResponse:
     if strategy not in VALID_STRATEGIES:
         return JsonResponse({"error": f"Unsupported strategy `{strategy}`."}, status=400)
 
+    collection = payload.get("collection")
+    collection = str(collection).strip() if collection else None
+
     try:
         top_k = int(payload.get("top_k", 5))
     except (TypeError, ValueError):
         return JsonResponse({"error": "`top_k` must be an integer."}, status=400)
     top_k = max(1, min(20, top_k))
 
-    resp = execute_and_log_query(query_text, strategy=strategy, top_k=top_k)  # type: ignore[arg-type]
+    resp = execute_and_log_query(query_text, strategy=strategy, top_k=top_k, collection=collection)  # type: ignore[arg-type]
     return JsonResponse(resp.model_dump(mode="json"))
 
 
 @require_GET
 def history_api(request: HttpRequest) -> JsonResponse:
     try:
-        raw_limit = int(request.GET.get("limit", "20"))
-    except ValueError:
-        return JsonResponse({"error": "`limit` must be an integer."}, status=400)
-    limit = max(1, min(50, raw_limit))
+        limit = _parse_int_param(request, "limit", default=20, min_val=1, max_val=50)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+    qs = QueryRunLog.objects.all()
+    collection = request.GET.get("collection", "").strip()
+    intent = request.GET.get("intent", "").strip()
+    if collection:
+        qs = qs.filter(collection=collection)
+    if intent:
+        qs = qs.filter(query_intent=intent)
+
     rows = [
         {
             "id": r.id,
             "query": r.query_text,
+            "collection": r.collection,
             "strategy_requested": r.strategy_requested,
             "query_intent": r.query_intent,
+            "grounding_score": r.grounding_score,
+            "abstained": r.abstained,
             "total_ms": r.total_ms,
             "estimated_tokens": r.estimated_tokens,
             "created_at": r.created_at.isoformat(),
         }
-        for r in QueryRunLog.objects.all()[:limit]
+        for r in qs[:limit]
     ]
     return JsonResponse({"history": rows})
+
+
+@require_GET
+def trace_detail_api(request: HttpRequest, trace_id: int) -> JsonResponse:
+    row = get_object_or_404(QueryRunLog, id=trace_id)
+    return JsonResponse(
+        {
+            "id": row.id,
+            "query": row.query_text,
+            "collection": row.collection,
+            "strategy_requested": row.strategy_requested,
+            "query_intent": row.query_intent,
+            "weights": row.weights_json,
+            "answer": row.answer_text,
+            "citations": row.citations_json,
+            "verification": row.verification_json,
+            "grounding_score": row.grounding_score,
+            "abstained": row.abstained,
+            "tree_paths": row.tree_paths_json,
+            "graph_paths": row.graph_paths_json,
+            "hippo_paths": row.hippo_paths_json,
+            "visual_hits": row.visual_hits_json,
+            "latency": row.latency_json,
+            "estimated_tokens": row.estimated_tokens,
+            "created_at": row.created_at.isoformat(),
+        }
+    )
+
+
+@require_GET
+def graph_subgraph_api(request: HttpRequest) -> JsonResponse:
+    entity = request.GET.get("entity", "").strip()
+    try:
+        hops = _parse_int_param(request, "hops", default=2, min_val=1, max_val=3)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    return JsonResponse(get_graph_subgraph(entity_query=entity, hops=hops))
 
 
 @require_http_methods(["GET", "POST"])
@@ -283,10 +518,9 @@ def eval_summary_api(request: HttpRequest) -> JsonResponse:
     rerun = request.method == "POST" or request.GET.get("run", "").lower() in ("1", "true", "yes")
     if rerun:
         try:
-            raw_k = int(request.GET.get("top_k", "5"))
-        except ValueError:
-            return JsonResponse({"error": "`top_k` must be an integer."}, status=400)
-        top_k = max(1, min(10, raw_k))
+            top_k = _parse_int_param(request, "top_k", default=5, min_val=1, max_val=10)
+        except ValueError as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
         return JsonResponse(run_and_record_benchmark(top_k=top_k))
     latest = BenchmarkRun.objects.first()
     if latest and latest.summary_json:
