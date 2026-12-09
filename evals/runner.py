@@ -157,8 +157,22 @@ def run_evaluation(
         engine.query(cases[0]["query"], strategy="baseline", top_k=top_k)
         engine.query(cases[0]["query"], strategy="auto", top_k=top_k)
 
-    results_by_mode: dict[str, list[dict[str, Any]]] = {"baseline": [], "hybrid": []}
-    for strategy_mode, strat_arg in (("baseline", "baseline"), ("hybrid", "auto")):
+    results_by_mode: dict[str, list[dict[str, Any]]] = {
+        "baseline": [],
+        "tree": [],
+        "graph": [],
+        "hippo": [],
+        "visual": [],
+        "hybrid": [],
+    }
+    for strategy_mode, strat_arg in (
+        ("baseline", "baseline"),
+        ("tree", "tree"),
+        ("graph", "graph"),
+        ("hippo", "hippo"),
+        ("visual", "visual"),
+        ("hybrid", "auto"),
+    ):
         for case in cases:
             resp = engine.query(case["query"], strategy=strat_arg, top_k=top_k)  # type: ignore[arg-type]
             results_by_mode[strategy_mode].append(_score_case(case, resp, valid_doc_pages))
@@ -171,7 +185,10 @@ def run_evaluation(
             mode: _aggregate_metrics(rows) for mode, rows in results_by_mode.items()
         },
         "by_category": {},
-        "cases": results_by_mode,
+        "cases": {
+            "baseline": results_by_mode["baseline"],
+            "hybrid": results_by_mode["hybrid"],
+        },
     }
 
     categories = sorted({c["category"] for c in cases})
@@ -179,6 +196,7 @@ def run_evaluation(
         summary["by_category"][cat] = {
             mode: _aggregate_metrics([r for r in rows if r["category"] == cat])
             for mode, rows in results_by_mode.items()
+            if mode in ("baseline", "hybrid")
         }
 
     json_path = resolved_out / "latest_eval.json"
@@ -199,12 +217,13 @@ def _render_markdown_report(summary: dict[str, Any]) -> str:
         f"{summary['corpus_stats']['pages']} pages, "
         f"{summary['corpus_stats']['visual_regions']} visual regions, "
         f"{summary['corpus_stats']['graph_nodes']} graph nodes / "
-        f"{summary['corpus_stats']['graph_edges']} edges",
+        f"{summary['corpus_stats']['graph_edges']} edges, "
+        f"{summary['corpus_stats'].get('hippo_nodes', 0)} HippoRAG nodes",
         f"- **Top-K:** `{summary['top_k']}` | **Total Queries:** `{b['query_count']}`",
         "",
         "## Overall Comparison",
         "",
-        "| Metric | Baseline (Flat Chunk) | Hybrid (Tree + Graph + Visual) | Delta |",
+        "| Metric | Baseline (Flat Chunk) | Hybrid (4-Paradigm) | Delta |",
         "| --- | ---: | ---: | ---: |",
         f"| Hit@{summary['top_k']} | {b['hit_at_k']:.3f} | {h['hit_at_k']:.3f} | {h['hit_at_k'] - b['hit_at_k']:+.3f} |",
         f"| Recall@{summary['top_k']} | {b['recall_at_k']:.3f} | {h['recall_at_k']:.3f} | {h['recall_at_k'] - b['recall_at_k']:+.3f} |",
@@ -214,11 +233,29 @@ def _render_markdown_report(summary: dict[str, Any]) -> str:
         f"| p95 Latency (ms) | {b['p95_latency_ms']:.2f} | {h['p95_latency_ms']:.2f} | {h['p95_latency_ms'] - b['p95_latency_ms']:+.2f} |",
         f"| Avg Estimated Tokens | {b['avg_estimated_tokens']:.1f} | {h['avg_estimated_tokens']:.1f} | {h['avg_estimated_tokens'] - b['avg_estimated_tokens']:+.1f} |",
         "",
-        "## Category Breakdown",
+        "## Single-Paradigm Ablation",
         "",
-        "| Category | Mode | Hit@k | Recall@k | Fact Cov. | Citation Acc. | p50 (ms) | p95 (ms) |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Strategy | Hit@k | Recall@k | Fact Cov. | Citation Acc. | p50 (ms) | p95 (ms) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
+    for strat_key in ("baseline", "tree", "graph", "hippo", "visual", "hybrid"):
+        if strat_key in summary["overall"]:
+            m = summary["overall"][strat_key]
+            lines.append(
+                f"| `{strat_key}` | {m['hit_at_k']:.3f} | {m['recall_at_k']:.3f} | "
+                f"{m['fact_coverage']:.3f} | {m['citation_accuracy']:.3f} | "
+                f"{m['p50_latency_ms']:.2f} | {m['p95_latency_ms']:.2f} |"
+            )
+
+    lines.extend(
+        [
+            "",
+            "## Category Breakdown",
+            "",
+            "| Category | Mode | Hit@k | Recall@k | Fact Cov. | Citation Acc. | p50 (ms) | p95 (ms) |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
     for cat, modes in summary["by_category"].items():
         for mode in ("baseline", "hybrid"):
             m = modes[mode]

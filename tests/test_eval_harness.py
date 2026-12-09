@@ -22,7 +22,8 @@ def test_evaluation_harness_generates_json_and_markdown_reports(tmp_path: Path) 
     assert md_report.exists()
 
     parsed = json.loads(json_report.read_text(encoding="utf-8"))
-    assert parsed["overall"]["baseline"]["query_count"] == 15
-    assert parsed["overall"]["hybrid"]["query_count"] == 15
+    for key in ("baseline", "tree", "graph", "hippo", "visual", "hybrid"):
+        assert key in parsed["overall"]
+        assert parsed["overall"][key]["query_count"] == 15
     assert summary["overall"]["hybrid"]["citation_accuracy"] > summary["overall"]["baseline"]["citation_accuracy"]
-    assert "Overall Comparison" in md_report.read_text(encoding="utf-8")
+    assert "Single-Paradigm Ablation" in md_report.read_text(encoding="utf-8")
