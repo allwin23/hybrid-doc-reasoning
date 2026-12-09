@@ -17,6 +17,5 @@ build/
 upstream/
 
 # Ephemeral runtime artifacts (keep committed fixtures and eval reports)
-data/uploads/
-data/index_cache/
+data/
 *.log

@@ -59,12 +59,18 @@ def _region_to_patches(region: VisualRegion, doc_title: str) -> list[str]:
     return patches
 
 
-def format_region_snippet(region: VisualRegion) -> str:
-    """Render a layout-faithful human-readable snippet for tables, charts, and column blocks."""
+def format_region_snippet(region: VisualRegion, query_tokens: set[str] | None = None) -> str:
+    """Render a layout-faithful snippet for tables, charts, and column blocks, ordering matching rows first."""
     parts = [f"[{region.region_type.upper()} | Page {region.page_number}] {region.title}"]
     if region.headers and region.rows:
         parts.append("Columns: " + " | ".join(region.headers))
-        for row in region.rows[:6]:
+        ordered_rows = list(region.rows)
+        if query_tokens:
+            ordered_rows.sort(
+                key=lambda row: len(query_tokens & set(tokenize(" ".join(row)))),
+                reverse=True,
+            )
+        for row in ordered_rows[:8]:
             if len(row) == len(region.headers):
                 parts.append(" - " + "; ".join(f"{h}: {v}" for h, v in zip(region.headers, row)))
             else:
@@ -76,8 +82,8 @@ def format_region_snippet(region: VisualRegion) -> str:
                 parts.append(f" - {s_name}: {pts_str}")
             else:
                 parts.append(f" - {s_name}: {pts}")
-    elif region.raw_text:
-        parts.append(region.raw_text[:360])
+    if region.raw_text:
+        parts.append(region.raw_text[:400])
     return "\n".join(parts)
 
 
@@ -213,7 +219,7 @@ class VisualRetrieverAdapter(BaseRetrieverAdapter):
                     image_url=image_url,
                     score=round(float(score), 4),
                     raw_score=round(float(maxsim), 4),
-                    snippet=format_region_snippet(region),
+                    snippet=format_region_snippet(region, set(q_tokens)),
                     metadata={
                         "region_type": region.region_type,
                         "maxsim_score": round(float(maxsim), 4),

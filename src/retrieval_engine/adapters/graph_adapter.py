@@ -26,7 +26,11 @@ from retrieval_engine.models import DocumentRecord, EvidenceItem, GraphEdge, Gra
 
 # Patterns for deterministic cross-sentence relation extraction when ingesting raw Markdown/PDF
 _ENTITY_PHRASE_RE = re.compile(
-    r"\b([A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)+|[A-Z]{2,}[A-Za-z0-9-]*|(?:[A-Z][a-z0-9]+\s+){1,3}[A-Z][a-z0-9]+)\b"
+    r"\b([A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9.]+)+|[A-Z]{2,}[A-Za-z0-9.-]*|(?:[A-Z][a-z0-9]+\s+){1,3}[A-Z][a-z0-9]+)\b"
+)
+
+_LEADING_NOISE_WORDS = frozenset(
+    {"On", "In", "The", "This", "That", "During", "Because", "All", "When", "After", "Before", "Detailed", "Quarterly", "For", "From", "With"}
 )
 
 _RELATION_PATTERNS: list[tuple[re.Pattern[str], str]] = [
@@ -55,10 +59,19 @@ def extract_graph_from_text(
 
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
     for sent in sentences:
-        found = [m.group(1).strip() for m in _ENTITY_PHRASE_RE.finditer(sent)]
+        # Strip leading sentence-starter noise word so e.g. "Because Auth-Token-Service" -> "Auth-Token-Service"
+        cleaned_sent = sent
+        first_word = cleaned_sent.split(" ", 1)[0] if " " in cleaned_sent else ""
+        if first_word in _LEADING_NOISE_WORDS:
+            cleaned_sent = cleaned_sent[len(first_word) :].lstrip()
+        found = [m.group(1).strip() for m in _ENTITY_PHRASE_RE.finditer(cleaned_sent)]
         unique_found: list[str] = []
         for name in found:
-            if len(name) < 3 or name in {"The", "This", "That", "Table", "Figure", "Section"}:
+            parts = name.split()
+            while parts and parts[0] in _LEADING_NOISE_WORDS:
+                parts.pop(0)
+            name = " ".join(parts).strip()
+            if len(name) < 3 or name in {"The", "This", "That", "Table", "Figure", "Section", "August", "API"}:
                 continue
             if name not in unique_found:
                 unique_found.append(name)
@@ -82,7 +95,7 @@ def extract_graph_from_text(
                     break
             src = unique_found[0]
             for tgt in unique_found[1:3]:
-                if src != tgt:
+                if src != tgt and src.lower() not in tgt.lower() and tgt.lower() not in src.lower():
                     edges.append(
                         GraphEdge(
                             source=src,
@@ -163,6 +176,8 @@ class GraphRetrieverAdapter(BaseRetrieverAdapter):
                 self.undirected.add_node(key)
 
             for edge in doc.edges:
+                if edge.source == edge.target:
+                    continue
                 for node_name in (edge.source, edge.target):
                     if node_name not in self.graph:
                         self.graph.add_node(
@@ -269,12 +284,18 @@ class GraphRetrieverAdapter(BaseRetrieverAdapter):
                         q_tokens, tokenize(edge_text), self._idf
                     )
                     # Check 2-hop extension to capture multi-hop causal/ownership chains
+                    q_lower = query.lower()
                     for _, w, data2 in self._incident_edges(v):
-                        if w != u:
+                        if w != u and w != v:
                             rel2 = data2.get("relation", "RELATED_TO")
                             two_hop_text = f"{edge_text} | {v} --[{rel2}]--> {w}: {data2.get('evidence', '')}"
                             two_hop_lex = lexical_overlap_score(q_tokens, tokenize(two_hop_text), self._idf)
-                            if two_hop_lex > edge_score * 0.92:
+                            rel_bonus = 0.14 if (
+                                (rel2 == "OWNED_BY" and any(k in q_lower for k in ("team", "own", "owner", "squad")))
+                                or (rel2 in ("ENFORCED_BY", "GOVERNED_BY") and any(k in q_lower for k in ("enforce", "govern", "soc2", "policy")))
+                                or (rel2 == "MITIGATED_BY" and any(k in q_lower for k in ("mitigat", "fix", "remediat")))
+                            ) else 0.0
+                            if two_hop_lex + rel_bonus > edge_score * 0.78:
                                 two_path = [u, f"[{rel}]", v, f"[{rel2}]", w]
                                 if tuple(two_path) not in seen_paths:
                                     seen_paths.add(tuple(two_path))
@@ -289,7 +310,7 @@ class GraphRetrieverAdapter(BaseRetrieverAdapter):
                                             section_id=data2.get("section_id") or data.get("section_id", ""),
                                             section_breadcrumb=self._lookup_breadcrumb(v, doc_id),
                                             graph_path=two_path,
-                                            score=round(float(min(1.0, 0.45 * seed_score + 0.55 * two_hop_lex + 0.08)), 4),
+                                            score=round(float(min(1.0, 0.45 * seed_score + 0.55 * two_hop_lex + 0.08 + rel_bonus)), 4),
                                             raw_score=round(float(two_hop_lex), 4),
                                             snippet=two_hop_text,
                                             metadata={"hops": 2, "seed_entity": seed},

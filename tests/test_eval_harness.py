@@ -1,0 +1,28 @@
+"""Tests for the Baseline vs. Hybrid evaluation harness and report generation."""
+
+import json
+from pathlib import Path
+
+from evals.runner import run_evaluation
+
+
+def test_evaluation_harness_generates_json_and_markdown_reports(tmp_path: Path) -> None:
+    out_dir = tmp_path / "eval_results"
+    summary = run_evaluation(
+        docs_dir=Path("fixtures/docs"),
+        queries_path=Path("fixtures/benchmark_queries.json"),
+        output_dir=out_dir,
+        data_dir=tmp_path / "store",
+        top_k=5,
+    )
+
+    json_report = out_dir / "latest_eval.json"
+    md_report = out_dir / "latest_eval.md"
+    assert json_report.exists()
+    assert md_report.exists()
+
+    parsed = json.loads(json_report.read_text(encoding="utf-8"))
+    assert parsed["overall"]["baseline"]["query_count"] == 15
+    assert parsed["overall"]["hybrid"]["query_count"] == 15
+    assert summary["overall"]["hybrid"]["citation_accuracy"] > summary["overall"]["baseline"]["citation_accuracy"]
+    assert "Overall Comparison" in md_report.read_text(encoding="utf-8")

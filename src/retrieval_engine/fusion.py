@@ -52,7 +52,10 @@ def fuse_evidence(
                 slot["fused_score"] += rrf_contrib + 0.5 * score_contrib
                 slot["strategies"].add(strategy)
                 if item.snippet not in slot["snippets"]:
-                    slot["snippets"].append(item.snippet)
+                    if item.strategy in ("tree", "visual") and slot["item"].strategy == "graph":
+                        slot["snippets"].insert(0, item.snippet)
+                    else:
+                        slot["snippets"].append(item.snippet)
                 existing: EvidenceItem = slot["item"]
                 if not existing.graph_path and item.graph_path:
                     existing.graph_path = item.graph_path
@@ -83,8 +86,8 @@ def build_citations(evidence: list[EvidenceItem], max_citations: int = 5) -> lis
     citations: list[Citation] = []
     for idx, item in enumerate(evidence[:max_citations], start=1):
         excerpt = item.snippet.strip()
-        if len(excerpt) > 320:
-            excerpt = excerpt[:317].rstrip() + "..."
+        if len(excerpt) > 900:
+            excerpt = excerpt[:897].rstrip() + "..."
         citations.append(
             Citation(
                 citation_id=f"C{idx}",
