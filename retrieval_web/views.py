@@ -322,6 +322,25 @@ def document_detail_api(request: HttpRequest, doc_id: str) -> JsonResponse:
     )
 
 
+@require_GET
+def document_tree_api(request: HttpRequest, doc_id: str) -> JsonResponse:
+    _, err = authorize_api_request(request)
+    if err is not None:
+        return err
+    engine = get_engine()
+    doc = engine.documents.get(doc_id)
+    if doc is None:
+        return JsonResponse({"error": f"Document `{doc_id}` not found."}, status=404)
+    return JsonResponse(
+        {
+            "doc_id": doc.doc_id,
+            "title": doc.title,
+            "collection": doc.collection,
+            "tree": [node.model_dump(mode="json") for node in doc.tree],
+        }
+    )
+
+
 @csrf_exempt
 @require_POST
 def document_reindex_api(request: HttpRequest, doc_id: str) -> JsonResponse:
@@ -822,6 +841,34 @@ def graph_subgraph_api(request: HttpRequest) -> JsonResponse:
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
     return JsonResponse(get_graph_subgraph(entity_query=entity, hops=hops))
+
+
+@require_GET
+def graph_mermaid_api(request: HttpRequest) -> HttpResponse:
+    _, err = authorize_api_request(request)
+    if err is not None:
+        return err
+    entity = request.GET.get("entity", "").strip()
+    try:
+        hops = _parse_int_param(request, "hops", default=2, min_val=1, max_val=3)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    sg = get_graph_subgraph(entity_query=entity, hops=hops)
+
+    def _safe_id(name: str) -> str:
+        return "".join(ch if ch.isalnum() else "_" for ch in name).strip("_") or "node"
+
+    lines = ["flowchart LR"]
+    for node in sg["nodes"]:
+        nid = _safe_id(node["id"])
+        label = node["id"].replace('"', "'")
+        lines.append(f'  {nid}["{label}"]')
+    for edge in sg["edges"]:
+        s = _safe_id(edge["source"])
+        t = _safe_id(edge["target"])
+        rel = edge["relation"].replace('"', "'")
+        lines.append(f'  {s} -->|"{rel}"| {t}')
+    return HttpResponse("\n".join(lines) + "\n", content_type="text/plain; charset=utf-8")
 
 
 @require_GET
