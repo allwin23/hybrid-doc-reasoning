@@ -1,0 +1,142 @@
+[
+  {
+    "id": "q-01",
+    "category": "single_hop",
+    "query": "Which database stores long-lived tenant configuration and billing quotas?",
+    "expected_targets": [
+      {"doc_id": "platform_architecture_spec", "page_number": 2}
+    ],
+    "expected_facts": ["Postgres-Control-DB", "Postgres-Read-Replica-EU"]
+  },
+  {
+    "id": "q-02",
+    "category": "single_hop",
+    "query": "What is the key rotation interval enforced for SOC2-CC6.1?",
+    "expected_targets": [
+      {"doc_id": "security_compliance_matrix", "page_number": 1}
+    ],
+    "expected_facts": ["90 days", "Vault-KMS"]
+  },
+  {
+    "id": "q-03",
+    "category": "single_hop",
+    "query": "How long did Incident INC-408 degrade EU-Central API tenants?",
+    "expected_targets": [
+      {"doc_id": "incident_postmortem_inc_408", "page_number": 1}
+    ],
+    "expected_facts": ["23 minutes", "502/504"]
+  },
+  {
+    "id": "q-04",
+    "category": "structural",
+    "query": "Under the Regional Failover Policy section, what triggers automatic DNS drain for Edge-Router-EU?",
+    "expected_targets": [
+      {"doc_id": "platform_architecture_spec", "page_number": 1}
+    ],
+    "expected_facts": ["Health-Probe-Controller", "three consecutive 10-second probes", "HTTP 503"],
+    "expected_breadcrumb_substring": "Regional Failover Policy"
+  },
+  {
+    "id": "q-05",
+    "category": "structural",
+    "query": "Under Eviction and Memory Limits in the Session Cache Architecture section, what happens at 88% utilization?",
+    "expected_targets": [
+      {"doc_id": "platform_architecture_spec", "page_number": 2}
+    ],
+    "expected_facts": ["volatile-lru", "64 GB", "Sentinel-Watchdog"],
+    "expected_breadcrumb_substring": "Eviction and Memory Limits"
+  },
+  {
+    "id": "q-06",
+    "category": "structural",
+    "query": "In the Service Compliance Scope subsection, which standard governs Postgres-Control-DB encryption at rest?",
+    "expected_targets": [
+      {"doc_id": "security_compliance_matrix", "page_number": 1}
+    ],
+    "expected_facts": ["SOC2-CC6.7", "AES-256-GCM"],
+    "expected_breadcrumb_substring": "Service Compliance Scope"
+  },
+  {
+    "id": "q-07",
+    "category": "multi_hop",
+    "query": "Trace which team owns the session cache datastore whose memory saturation caused Incident INC-408 when Auth-Token-Service fell back to Postgres.",
+    "expected_targets": [
+      {"doc_id": "incident_postmortem_inc_408", "page_number": 1},
+      {"doc_id": "platform_architecture_spec", "page_number": 2}
+    ],
+    "expected_facts": ["Redis-Cluster-EU", "Core-Data-Platform-Team"]
+  },
+  {
+    "id": "q-08",
+    "category": "multi_hop",
+    "query": "Which team owns the key management system that enforces SOC2-CC6.1 for Auth-Token-Service?",
+    "expected_targets": [
+      {"doc_id": "security_compliance_matrix", "page_number": 1}
+    ],
+    "expected_facts": ["Vault-KMS", "SecOps-Governance-Team", "SOC2-CC6.1"]
+  },
+  {
+    "id": "q-09",
+    "category": "multi_hop",
+    "query": "Across the architecture spec and postmortem, how does Envoy-Edge-Proxy connect to Edge-Router-EU and which team owns them?",
+    "expected_targets": [
+      {"doc_id": "platform_architecture_spec", "page_number": 1},
+      {"doc_id": "platform_architecture_spec", "page_number": 2}
+    ],
+    "expected_facts": ["Traffic-Infra-Team", "Edge-Router-EU"]
+  },
+  {
+    "id": "q-10",
+    "category": "multi_hop",
+    "query": "Which action items mitigated Incident INC-408 and which teams owned ACT-408-1 and ACT-408-2?",
+    "expected_targets": [
+      {"doc_id": "incident_postmortem_inc_408", "page_number": 2}
+    ],
+    "expected_facts": ["Core-Data-Platform-Team", "Identity-Core-Squad", "Dedicated-Revocation-Shard"]
+  },
+  {
+    "id": "q-11",
+    "category": "visual_layout",
+    "query": "In the Regional SLA Targets table, what is the target p99 latency and max failover time for EU-Central Production vs Sandbox?",
+    "expected_targets": [
+      {"doc_id": "platform_architecture_spec", "page_number": 3, "region_id": "platform_architecture_spec-p3-table-1"}
+    ],
+    "expected_facts": ["85 ms", "30 seconds", "310 ms", "180 seconds"]
+  },
+  {
+    "id": "q-12",
+    "category": "visual_layout",
+    "query": "From the Cluster Latency & Monthly Cost Matrix table, what was the observed p99 latency and monthly cost for ColQwen-Inference-GPU in Q3 2026?",
+    "expected_targets": [
+      {"doc_id": "q3_operations_report", "page_number": 2, "region_id": "q3_ops-p2-table-1"}
+    ],
+    "expected_facts": ["218 ms", "$146,800"]
+  },
+  {
+    "id": "q-13",
+    "category": "visual_layout",
+    "query": "According to the Quarterly Inference Throughput vs Tail Latency Trend chart, how did throughput RPS and cache hit ratio change from Q1 to Q3?",
+    "expected_targets": [
+      {"doc_id": "q3_operations_report", "page_number": 2, "region_id": "q3_ops-p2-chart-1"}
+    ],
+    "expected_facts": ["1850", "2910", "94.1"]
+  },
+  {
+    "id": "q-14",
+    "category": "visual_layout",
+    "query": "In the Q3 Regional Availability & Spend multi-column callout, what was the delta for Monthly Compute Spend from Q2 to Q3?",
+    "expected_targets": [
+      {"doc_id": "q3_operations_report", "page_number": 1, "region_id": "q3_ops-p1-col-1"}
+    ],
+    "expected_facts": ["$438,400", "+6.4%"]
+  },
+  {
+    "id": "q-15",
+    "category": "visual_layout",
+    "query": "In the SOC2 Control Ownership & Audit Status Table, which component enforces SOC2-CC7.2 and what is its alert SLA?",
+    "expected_targets": [
+      {"doc_id": "security_compliance_matrix", "page_number": 2, "region_id": "sec_matrix-p2-table-1"}
+    ],
+    "expected_facts": ["Sentinel-Watchdog", "60 seconds"]
+  }
+]

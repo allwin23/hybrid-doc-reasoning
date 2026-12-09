@@ -1,0 +1,98 @@
+{
+  "doc_id": "security_compliance_matrix",
+  "title": "Enterprise Security & SOC2 Compliance Controls Matrix",
+  "pages": [
+    {
+      "page_number": 1,
+      "layout_mode": "single_column",
+      "sections": [
+        {
+          "level": 1,
+          "title": "Cryptographic Key Management Policy",
+          "text": "All token signing keys and database encryption keys are governed by SOC2-CC6.1 and rotated every 90 days via Vault-KMS. Vault-KMS is owned by SecOps-Governance-Team."
+        },
+        {
+          "level": 2,
+          "title": "Service Compliance Scope",
+          "text": "Auth-Token-Service is governed by SOC2-CC6.1 for JWT key rotation and mTLS certificate issuance. Postgres-Control-DB is governed by SOC2-CC6.7 for encryption at rest using AES-256-GCM."
+        }
+      ],
+      "visual_regions": []
+    },
+    {
+      "page_number": 2,
+      "layout_mode": "mixed_visual",
+      "sections": [
+        {
+          "level": 1,
+          "title": "Audit Control Verification Matrix",
+          "text": "Quarterly external auditor verification table mapping SOC2 controls to technical systems and evidence artifacts."
+        }
+      ],
+      "visual_regions": [
+        {
+          "region_id": "sec_matrix-p2-table-1",
+          "region_type": "table",
+          "title": "SOC2 Control Ownership & Audit Status Table",
+          "bbox": [0.05, 0.18, 0.95, 0.56],
+          "headers": ["Control ID", "Control Scope", "Enforced By", "Rotation / SLA", "Audit Status"],
+          "rows": [
+            ["SOC2-CC6.1", "Logical Access & Signing Keys", "Vault-KMS", "90-day key rotation", "Pass"],
+            ["SOC2-CC6.7", "Data-at-Rest Encryption", "Postgres-Control-DB", "AES-256-GCM enforced", "Pass"],
+            ["SOC2-CC7.2", "Anomaly & Eviction Alerting", "Sentinel-Watchdog", "Alert < 60 seconds", "Pass"],
+            ["SOC2-A1.2", "Regional Failover Recovery", "Health-Probe-Controller", "Failover <= 30 seconds", "Pass"]
+          ]
+        }
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "name": "SOC2-CC6.1",
+      "entity_type": "Policy",
+      "description": "Logical access and cryptographic key rotation control (90-day rotation)",
+      "page_number": 1,
+      "section_breadcrumb": "Cryptographic Key Management Policy"
+    },
+    {
+      "name": "Vault-KMS",
+      "entity_type": "Component",
+      "description": "Key management service handling JWT signing key and DB key rotation",
+      "page_number": 1,
+      "section_breadcrumb": "Cryptographic Key Management Policy"
+    },
+    {
+      "name": "SecOps-Governance-Team",
+      "entity_type": "Team",
+      "description": "Security team owning Vault-KMS and SOC2 key rotation compliance",
+      "page_number": 1,
+      "section_breadcrumb": "Cryptographic Key Management Policy"
+    }
+  ],
+  "edges": [
+    {
+      "source": "Auth-Token-Service",
+      "target": "SOC2-CC6.1",
+      "relation": "GOVERNED_BY",
+      "weight": 1.4,
+      "evidence": "Auth-Token-Service is governed by SOC2-CC6.1 for JWT key rotation and mTLS certificate issuance.",
+      "page_number": 1
+    },
+    {
+      "source": "SOC2-CC6.1",
+      "target": "Vault-KMS",
+      "relation": "ENFORCED_BY",
+      "weight": 1.4,
+      "evidence": "SOC2-CC6.1 is enforced via Vault-KMS with 90-day key rotation.",
+      "page_number": 1
+    },
+    {
+      "source": "Vault-KMS",
+      "target": "SecOps-Governance-Team",
+      "relation": "OWNED_BY",
+      "weight": 1.4,
+      "evidence": "Vault-KMS is owned by SecOps-Governance-Team.",
+      "page_number": 1
+    }
+  ]
+}
