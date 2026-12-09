@@ -337,8 +337,8 @@ def ingest_api(request: HttpRequest) -> JsonResponse:
     if payload.get("use_fixtures"):
         targets.append(Path(django_settings.BASE_DIR) / "fixtures" / "docs")
     raw_paths = payload.get("paths") or []
-    if not isinstance(raw_paths, list):
-        return JsonResponse({"error": "`paths` must be a list of file or directory paths."}, status=400)
+    if not isinstance(raw_paths, list) or not all(isinstance(p, str) and p.strip() for p in raw_paths):
+        return JsonResponse({"error": "`paths` must be a list of non-empty path strings."}, status=400)
     targets.extend(raw_paths)
 
     if not targets:
@@ -484,8 +484,11 @@ def query_api(request: HttpRequest) -> JsonResponse:
 
     collection = req_col or (key_obj.collection_scope if key_obj and key_obj.collection_scope else None)
 
+    raw_top_k = payload.get("top_k", 5)
+    if isinstance(raw_top_k, bool):
+        return JsonResponse({"error": "`top_k` must be an integer."}, status=400)
     try:
-        top_k = int(payload.get("top_k", 5))
+        top_k = int(raw_top_k)
     except (TypeError, ValueError):
         return JsonResponse({"error": "`top_k` must be an integer."}, status=400)
     top_k = max(1, min(20, top_k))
@@ -570,8 +573,11 @@ def query_batch_api(request: HttpRequest) -> JsonResponse:
     if strategy not in VALID_STRATEGIES:
         return JsonResponse({"error": f"Unsupported strategy `{strategy}`."}, status=400)
 
+    raw_top_k = payload.get("top_k", 5)
+    if isinstance(raw_top_k, bool):
+        return JsonResponse({"error": "`top_k` must be an integer."}, status=400)
     try:
-        top_k = int(payload.get("top_k", 5))
+        top_k = int(raw_top_k)
     except (TypeError, ValueError):
         return JsonResponse({"error": "`top_k` must be an integer."}, status=400)
     top_k = max(1, min(20, top_k))
