@@ -275,6 +275,18 @@ def delete_document_and_sync(doc_id: str) -> bool:
     return removed
 
 
+def clear_collection_and_sync(collection: str) -> int:
+    """Delete all documents belonging to `collection` from both engine and Django ORM."""
+    engine = get_engine()
+    target_ids = [doc_id for doc_id, doc in engine.documents.items() if doc.collection == collection]
+    for doc_id in target_ids:
+        engine.delete_document(doc_id, persist=False)
+    if target_ids:
+        engine.save()
+    IndexedDocument.objects.filter(collection=collection).delete()
+    return len(target_ids)
+
+
 def execute_and_log_query(
     query_text: str,
     strategy: StrategyName = "auto",

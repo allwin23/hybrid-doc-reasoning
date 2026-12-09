@@ -11,6 +11,7 @@ urlpatterns = [
     path("corpus/", views.corpus_explorer, name="corpus"),
     path("corpus/<str:doc_id>/", views.document_detail, name="document_detail"),
     path("graph/", views.graph_explorer, name="graph_explorer"),
+    path("visuals/", views.visual_gallery, name="visual_gallery"),
     path("jobs/", views.jobs_monitor, name="jobs"),
     path("traces/<int:trace_id>/", views.trace_detail, name="trace_detail"),
     path("pages/<str:filename>", views.serve_page_image, name="page_image"),
@@ -33,6 +34,9 @@ urlpatterns = [
     path("api/history/export.csv", views.history_export_csv, name="api_history_export_csv"),
     path("api/traces/<int:trace_id>", views.trace_detail_api, name="api_trace_detail"),
     path("api/graph/subgraph", views.graph_subgraph_api, name="api_graph_subgraph"),
+    path("api/graph/entities", views.graph_entities_api, name="api_graph_entities"),
+    path("api/collections", views.collections_api, name="api_collections"),
+    path("api/collections/<str:collection>/clear", views.collection_clear_api, name="api_collection_clear"),
     path("api/eval/summary", views.eval_summary_api, name="api_eval_summary"),
     path("api/eval/export.md", views.eval_export_markdown, name="api_eval_export_md"),
 ]

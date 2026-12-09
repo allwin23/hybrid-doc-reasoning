@@ -11,15 +11,23 @@ from typing import Any
 from django.conf import settings as django_settings
 from django.core.paginator import Paginator
 from django.db import connection
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from retrieval_web.models import BenchmarkRun, IndexedDocument, IngestionJob, QueryRunLog
+from retrieval_web.models import (
+    BenchmarkRun,
+    IndexedDocument,
+    IngestionJob,
+    KnowledgeEntity,
+    QueryRunLog,
+    VisualRegionRecord,
+)
 from retrieval_web.security import authorize_api_request
 from retrieval_web.services import (
+    clear_collection_and_sync,
     delete_document_and_sync,
     enqueue_async_ingest,
     execute_and_log_query,
@@ -151,6 +159,20 @@ def jobs_monitor(request: HttpRequest) -> HttpResponse:
 def trace_detail(request: HttpRequest, trace_id: int) -> HttpResponse:
     trace = get_object_or_404(QueryRunLog, id=trace_id)
     return render(request, "retrieval_web/trace_detail.html", {"trace": trace})
+
+
+@require_GET
+def visual_gallery(request: HttpRequest) -> HttpResponse:
+    get_engine()
+    region_type = request.GET.get("region_type", "").strip()
+    qs = VisualRegionRecord.objects.select_related("document").all()
+    if region_type:
+        qs = qs.filter(region_type=region_type)
+    return render(
+        request,
+        "retrieval_web/visual_gallery.html",
+        {"regions": list(qs), "region_type": region_type},
+    )
 
 
 @require_GET
@@ -728,6 +750,62 @@ def graph_subgraph_api(request: HttpRequest) -> JsonResponse:
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
     return JsonResponse(get_graph_subgraph(entity_query=entity, hops=hops))
+
+
+@require_GET
+def graph_entities_api(request: HttpRequest) -> JsonResponse:
+    _, err = authorize_api_request(request)
+    if err is not None:
+        return err
+    get_engine()
+    q = request.GET.get("q", "").strip()
+    entity_type = request.GET.get("entity_type", "").strip()
+    qs = KnowledgeEntity.objects.select_related("document").all()
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(description__icontains=q))
+    if entity_type:
+        qs = qs.filter(entity_type=entity_type)
+    rows = [
+        {
+            "entity_id": e.entity_id,
+            "name": e.name,
+            "entity_type": e.entity_type,
+            "doc_id": e.document.doc_id,
+            "page_number": e.page_number,
+            "section_breadcrumb": e.section_breadcrumb,
+        }
+        for e in qs[:100]
+    ]
+    return JsonResponse({"count": len(rows), "entities": rows})
+
+
+@require_GET
+def collections_api(request: HttpRequest) -> JsonResponse:
+    _, err = authorize_api_request(request)
+    if err is not None:
+        return err
+    get_engine()
+    grouped = list(
+        IndexedDocument.objects.values("collection")
+        .annotate(
+            documents=Count("id"),
+            pages=Sum("page_count"),
+            visual_regions=Sum("visual_region_count"),
+            entities=Sum("entity_count"),
+        )
+        .order_by("collection")
+    )
+    return JsonResponse({"collections": grouped})
+
+
+@csrf_exempt
+@require_POST
+def collection_clear_api(request: HttpRequest, collection: str) -> JsonResponse:
+    _, err = authorize_api_request(request, requested_collection=collection)
+    if err is not None:
+        return err
+    removed_count = clear_collection_and_sync(collection)
+    return JsonResponse({"cleared_collection": collection, "removed_documents": removed_count, "stats": get_engine().stats()})
 
 
 @require_http_methods(["GET", "POST"])
