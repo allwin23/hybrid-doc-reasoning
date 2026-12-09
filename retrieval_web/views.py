@@ -11,7 +11,7 @@ from typing import Any
 from django.conf import settings as django_settings
 from django.core.paginator import Paginator
 from django.db import connection
-from django.db.models import Count, Q, Sum
+from django.db.models import Avg, Count, Q, Sum
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import csrf_exempt
@@ -22,6 +22,7 @@ from retrieval_web.models import (
     IndexedDocument,
     IngestionJob,
     KnowledgeEntity,
+    QueryFeedback,
     QueryRunLog,
     VisualRegionRecord,
 )
@@ -158,7 +159,8 @@ def jobs_monitor(request: HttpRequest) -> HttpResponse:
 @require_GET
 def trace_detail(request: HttpRequest, trace_id: int) -> HttpResponse:
     trace = get_object_or_404(QueryRunLog, id=trace_id)
-    return render(request, "retrieval_web/trace_detail.html", {"trace": trace})
+    feedbacks = list(trace.feedbacks.all())
+    return render(request, "retrieval_web/trace_detail.html", {"trace": trace, "feedbacks": feedbacks})
 
 
 @require_GET
@@ -740,6 +742,76 @@ def eval_export_markdown(request: HttpRequest) -> HttpResponse:
     resp = HttpResponse(md_path.read_text(encoding="utf-8"), content_type="text/markdown; charset=utf-8")
     resp["Content-Disposition"] = 'attachment; filename="evaluation_report.md"'
     return resp
+
+
+@csrf_exempt
+@require_POST
+def trace_feedback_api(request: HttpRequest, trace_id: int) -> JsonResponse:
+    _, err = authorize_api_request(request)
+    if err is not None:
+        return err
+    trace = get_object_or_404(QueryRunLog, id=trace_id)
+    try:
+        payload = _parse_json_body(request)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+    rating = payload.get("rating")
+    if isinstance(rating, bool) or rating not in (1, -1):
+        return JsonResponse({"error": "`rating` must be 1 or -1."}, status=400)
+    comment = str(payload.get("comment") or "").strip()[:1000]
+    fb = QueryFeedback.objects.create(trace=trace, rating=rating, comment=comment)
+    return JsonResponse(
+        {
+            "id": fb.id,
+            "trace_id": trace.id,
+            "rating": fb.rating,
+            "comment": fb.comment,
+            "created_at": fb.created_at.isoformat(),
+        },
+        status=201,
+    )
+
+
+@require_GET
+def metrics_api(request: HttpRequest) -> HttpResponse:
+    _, err = authorize_api_request(request)
+    if err is not None:
+        return err
+    engine = get_engine()
+    stats = engine.stats()
+    cache = stats.get("cache", {})
+    avg_ground = QueryRunLog.objects.aggregate(avg=Avg("grounding_score")).get("avg") or 0.0
+    pos_fb = QueryFeedback.objects.filter(rating=1).count()
+    neg_fb = QueryFeedback.objects.filter(rating=-1).count()
+
+    lines = [
+        "# HELP hdr_documents_total Total indexed documents",
+        "# TYPE hdr_documents_total gauge",
+        f"hdr_documents_total {stats.get('documents', 0)}",
+        "# HELP hdr_pages_total Total indexed pages",
+        "# TYPE hdr_pages_total gauge",
+        f"hdr_pages_total {stats.get('pages', 0)}",
+        "# HELP hdr_queries_total Total persisted query runs",
+        "# TYPE hdr_queries_total counter",
+        f"hdr_queries_total {QueryRunLog.objects.count()}",
+        "# HELP hdr_cache_hits_total Query LRU cache hits",
+        "# TYPE hdr_cache_hits_total counter",
+        f"hdr_cache_hits_total {cache.get('hits', 0)}",
+        "# HELP hdr_cache_misses_total Query LRU cache misses",
+        "# TYPE hdr_cache_misses_total counter",
+        f"hdr_cache_misses_total {cache.get('misses', 0)}",
+        "# HELP hdr_avg_grounding_score Mean citation grounding verification score",
+        "# TYPE hdr_avg_grounding_score gauge",
+        f"hdr_avg_grounding_score {avg_ground:.4f}",
+        "# HELP hdr_feedback_positive_total Helpful query ratings",
+        "# TYPE hdr_feedback_positive_total counter",
+        f"hdr_feedback_positive_total {pos_fb}",
+        "# HELP hdr_feedback_negative_total Needs-improvement query ratings",
+        "# TYPE hdr_feedback_negative_total counter",
+        f"hdr_feedback_negative_total {neg_fb}",
+    ]
+    return HttpResponse("\n".join(lines) + "\n", content_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 @require_GET
