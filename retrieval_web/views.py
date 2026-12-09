@@ -40,7 +40,7 @@ from retrieval_web.services import (
 )
 
 VALID_STRATEGIES = {"auto", "tree", "graph", "hippo", "visual", "hybrid", "baseline"}
-ALLOWED_UPLOAD_EXTENSIONS = {".md", ".markdown", ".txt", ".json", ".pdf"}
+ALLOWED_UPLOAD_EXTENSIONS = {".md", ".markdown", ".txt", ".json", ".pdf", ".html", ".htm"}
 
 
 def _parse_json_body(request: HttpRequest) -> dict[str, Any]:

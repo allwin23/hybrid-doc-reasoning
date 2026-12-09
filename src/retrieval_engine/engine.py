@@ -72,7 +72,7 @@ class HybridRetrievalEngine:
             p = Path(raw)
             if p.is_dir():
                 for child in sorted(p.iterdir()):
-                    if child.suffix.lower() in (".json", ".md", ".markdown", ".txt", ".pdf"):
+                    if child.suffix.lower() in (".json", ".md", ".markdown", ".txt", ".pdf", ".html", ".htm"):
                         resolved_files.append(child)
             elif p.is_file():
                 resolved_files.append(p)
