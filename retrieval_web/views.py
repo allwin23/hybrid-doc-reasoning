@@ -10,7 +10,7 @@ from django.conf import settings as django_settings
 from django.core.paginator import Paginator
 from django.db import connection
 from django.db.models import Q
-from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -198,6 +198,8 @@ def schema_api(request: HttpRequest) -> JsonResponse:
                 {"method": "GET", "path": "/api/jobs", "summary": "List ingestion jobs"},
                 {"method": "GET", "path": "/api/jobs/<job_id>", "summary": "Check ingestion job status"},
                 {"method": "POST", "path": "/api/query", "summary": "Run 4-paradigm query with citation verification"},
+                {"method": "GET", "path": "/api/query/stream", "summary": "Stream stage-by-stage SSE retrieval events"},
+                {"method": "POST", "path": "/api/query/batch", "summary": "Run up to 20 queries with aggregate latency"},
                 {"method": "GET", "path": "/api/history", "summary": "Paginated query history"},
                 {"method": "GET", "path": "/api/traces/<trace_id>", "summary": "Inspect persisted query trace"},
                 {"method": "GET", "path": "/api/graph/subgraph", "summary": "Query interactive KG subgraph"},
@@ -482,6 +484,112 @@ def query_api(request: HttpRequest) -> JsonResponse:
 
     resp = execute_and_log_query(query_text, strategy=strategy, top_k=top_k, collection=collection)  # type: ignore[arg-type]
     return JsonResponse(resp.model_dump(mode="json"))
+
+
+@require_GET
+def query_stream_api(request: HttpRequest) -> HttpResponse:
+    req_col = request.GET.get("collection", "").strip() or None
+    key_obj, err = authorize_api_request(request, requested_collection=req_col)
+    if err is not None:
+        return err
+
+    query_text = request.GET.get("query", "").strip()
+    if not query_text:
+        return JsonResponse({"error": "`query` query parameter must be non-empty."}, status=400)
+
+    strategy = request.GET.get("strategy", "auto").strip() or "auto"
+    if strategy not in VALID_STRATEGIES:
+        return JsonResponse({"error": f"Unsupported strategy `{strategy}`."}, status=400)
+
+    try:
+        top_k = _parse_int_param(request, "top_k", default=5, min_val=1, max_val=20)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+    collection = req_col or (key_obj.collection_scope if key_obj and key_obj.collection_scope else None)
+    engine = get_engine()
+
+    def _event_stream():
+        for event_name, payload in engine.query_stream(
+            query_text, strategy=strategy, top_k=top_k, collection=collection  # type: ignore[arg-type]
+        ):
+            if event_name == "done":
+                QueryRunLog.objects.create(
+                    query_text=payload["query"],
+                    collection=collection or "all",
+                    strategy_requested=payload["strategy_requested"],
+                    query_intent=payload["routing"]["query_intent"],
+                    weights_json=payload["routing"]["weights"],
+                    answer_text=payload["answer"],
+                    citations_json=payload["citations"],
+                    verification_json=payload.get("verification") or {},
+                    grounding_score=(payload.get("verification") or {}).get("grounding_score", 0.0),
+                    abstained=payload.get("abstained", False),
+                    tree_paths_json=payload.get("tree_paths", []),
+                    graph_paths_json=payload.get("graph_paths", []),
+                    hippo_paths_json=payload.get("hippo_paths", []),
+                    visual_hits_json=payload.get("visual_hits", []),
+                    latency_json=payload.get("latency", {}),
+                    total_ms=payload.get("latency", {}).get("total_ms", 0.0),
+                    estimated_tokens=payload.get("estimated_tokens", 0),
+                )
+            yield f"event: {event_name}\ndata: {json.dumps(payload)}\n\n"
+
+    response = StreamingHttpResponse(_event_stream(), content_type="text/event-stream")
+    response["Cache-Control"] = "no-cache"
+    return response
+
+
+@csrf_exempt
+@require_POST
+def query_batch_api(request: HttpRequest) -> JsonResponse:
+    try:
+        payload = _parse_json_body(request)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+    raw_col = payload.get("collection")
+    req_col = str(raw_col).strip() if raw_col else None
+    key_obj, err = authorize_api_request(request, requested_collection=req_col)
+    if err is not None:
+        return err
+
+    queries = payload.get("queries")
+    if not isinstance(queries, list) or not queries or len(queries) > 20:
+        return JsonResponse({"error": "`queries` must be a non-empty list of 1..20 strings."}, status=400)
+
+    strategy = str(payload.get("strategy") or "auto")
+    if strategy not in VALID_STRATEGIES:
+        return JsonResponse({"error": f"Unsupported strategy `{strategy}`."}, status=400)
+
+    try:
+        top_k = int(payload.get("top_k", 5))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "`top_k` must be an integer."}, status=400)
+    top_k = max(1, min(20, top_k))
+    collection = req_col or (key_obj.collection_scope if key_obj and key_obj.collection_scope else None)
+
+    results = []
+    latencies: list[float] = []
+    for raw_q in queries:
+        q_str = str(raw_q or "").strip()
+        if not q_str:
+            return JsonResponse({"error": "All items in `queries` must be non-empty strings."}, status=400)
+        resp = execute_and_log_query(q_str, strategy=strategy, top_k=top_k, collection=collection)  # type: ignore[arg-type]
+        latencies.append(resp.latency.total_ms)
+        results.append(resp.model_dump(mode="json"))
+
+    sorted_lat = sorted(latencies)
+    p50 = sorted_lat[len(sorted_lat) // 2]
+    p95 = sorted_lat[min(len(sorted_lat) - 1, int(0.95 * (len(sorted_lat) - 1)))]
+    return JsonResponse(
+        {
+            "count": len(results),
+            "p50_latency_ms": round(p50, 3),
+            "p95_latency_ms": round(p95, 3),
+            "results": results,
+        }
+    )
 
 
 @require_GET
