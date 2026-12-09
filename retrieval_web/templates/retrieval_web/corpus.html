@@ -14,11 +14,12 @@
         <th>Tree Nodes</th>
         <th>Visual Regions</th>
         <th>KG Entities / Edges</th>
+        <th>Actions</th>
       </tr>
     </thead>
     <tbody>
       {% for doc in documents %}
-      <tr>
+      <tr id="doc-row-{{ doc.doc_id }}">
         <td><a href="{% url 'retrieval_web:document_detail' doc.doc_id %}" class="brand-link">{{ doc.doc_id }}</a></td>
         <td>{{ doc.title }}</td>
         <td><code>{{ doc.doc_type }}</code></td>
@@ -26,11 +27,26 @@
         <td>{{ doc.tree_node_count }}</td>
         <td>{{ doc.visual_region_count }}</td>
         <td>{{ doc.entity_count }} / {{ doc.edge_count }}</td>
+        <td><button type="button" class="delete-doc-btn" data-doc-id="{{ doc.doc_id }}">Delete</button></td>
       </tr>
       {% empty %}
-      <tr><td colspan="7" class="muted">No documents indexed.</td></tr>
+      <tr><td colspan="8" class="muted">No documents indexed.</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll(".delete-doc-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const docId = btn.dataset.docId;
+    const res = await fetch(`/api/documents/${encodeURIComponent(docId)}`, { method: "DELETE" });
+    if (res.ok) {
+      document.getElementById(`doc-row-${docId}`)?.remove();
+    }
+  });
+});
+</script>
 {% endblock %}

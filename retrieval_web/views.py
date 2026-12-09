@@ -14,6 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from retrieval_web.models import BenchmarkRun, IndexedDocument, QueryRunLog
 from retrieval_web.services import (
+    delete_document_and_sync,
     execute_and_log_query,
     get_engine,
     ingest_and_sync,
@@ -21,6 +22,7 @@ from retrieval_web.services import (
 )
 
 VALID_STRATEGIES = {"auto", "tree", "graph", "hippo", "visual", "hybrid", "baseline"}
+ALLOWED_UPLOAD_EXTENSIONS = {".md", ".markdown", ".txt", ".json", ".pdf"}
 
 
 def _parse_json_body(request: HttpRequest) -> dict[str, Any]:
@@ -119,9 +121,15 @@ def documents_api(request: HttpRequest) -> JsonResponse:
     return JsonResponse({"documents": docs})
 
 
-@require_GET
+@csrf_exempt
+@require_http_methods(["GET", "DELETE"])
 def document_detail_api(request: HttpRequest, doc_id: str) -> JsonResponse:
     get_engine()
+    if request.method == "DELETE":
+        removed = delete_document_and_sync(doc_id)
+        if not removed:
+            return JsonResponse({"error": f"Document `{doc_id}` not found."}, status=404)
+        return JsonResponse({"deleted": doc_id, "stats": get_engine().stats()})
     doc = get_object_or_404(IndexedDocument, doc_id=doc_id)
     return JsonResponse(
         {
@@ -189,9 +197,18 @@ def ingest_upload_api(request: HttpRequest) -> JsonResponse:
     if uploaded is None:
         return JsonResponse({"error": "Missing multipart file field `file`."}, status=400)
 
+    safe_name = Path(uploaded.name or "document.md").name
+    ext = Path(safe_name).suffix.lower()
+    if ext not in ALLOWED_UPLOAD_EXTENSIONS:
+        return JsonResponse(
+            {"error": f"Unsupported file extension `{ext}`. Allowed: {sorted(ALLOWED_UPLOAD_EXTENSIONS)}"},
+            status=400,
+        )
+    if uploaded.size == 0:
+        return JsonResponse({"error": "Uploaded file is empty."}, status=400)
+
     upload_dir = Path(django_settings.DATA_DIR) / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = Path(uploaded.name or "document.md").name
     dest = upload_dir / safe_name
     with dest.open("wb") as out:
         for chunk in uploaded.chunks():
@@ -200,6 +217,8 @@ def ingest_upload_api(request: HttpRequest) -> JsonResponse:
     try:
         docs = ingest_and_sync([dest])
     except ValueError as exc:
+        if dest.exists():
+            dest.unlink()
         return JsonResponse({"error": str(exc)}, status=400)
 
     return JsonResponse(
@@ -238,7 +257,11 @@ def query_api(request: HttpRequest) -> JsonResponse:
 
 @require_GET
 def history_api(request: HttpRequest) -> JsonResponse:
-    limit = max(1, min(50, int(request.GET.get("limit", "20"))))
+    try:
+        raw_limit = int(request.GET.get("limit", "20"))
+    except ValueError:
+        return JsonResponse({"error": "`limit` must be an integer."}, status=400)
+    limit = max(1, min(50, raw_limit))
     rows = [
         {
             "id": r.id,
@@ -259,7 +282,11 @@ def history_api(request: HttpRequest) -> JsonResponse:
 def eval_summary_api(request: HttpRequest) -> JsonResponse:
     rerun = request.method == "POST" or request.GET.get("run", "").lower() in ("1", "true", "yes")
     if rerun:
-        top_k = max(1, min(10, int(request.GET.get("top_k", "5"))))
+        try:
+            raw_k = int(request.GET.get("top_k", "5"))
+        except ValueError:
+            return JsonResponse({"error": "`top_k` must be an integer."}, status=400)
+        top_k = max(1, min(10, raw_k))
         return JsonResponse(run_and_record_benchmark(top_k=top_k))
     latest = BenchmarkRun.objects.first()
     if latest and latest.summary_json:

@@ -40,8 +40,13 @@ def get_engine(force_reload: bool = False) -> HybridRetrievalEngine:
             engine.ingest_paths([fixtures_dir], persist=True)
         _ENGINE_CACHE[key] = engine
     engine = _ENGINE_CACHE[key]
-    if IndexedDocument.objects.count() == 0 and engine.documents:
-        sync_documents_to_db(list(engine.documents.values()))
+    db_ids = set(IndexedDocument.objects.values_list("doc_id", flat=True))
+    engine_ids = set(engine.documents.keys())
+    if db_ids != engine_ids:
+        IndexedDocument.objects.exclude(doc_id__in=engine_ids).delete()
+        missing = [doc for doc_id, doc in engine.documents.items() if doc_id not in db_ids]
+        if missing:
+            sync_documents_to_db(missing)
     return engine
 
 
@@ -159,6 +164,14 @@ def ingest_and_sync(paths: list[str | Path]) -> list[DocumentRecord]:
     docs = engine.ingest_paths(paths, persist=True)
     sync_documents_to_db(docs)
     return docs
+
+
+def delete_document_and_sync(doc_id: str) -> bool:
+    """Delete a document from both the engine and Django ORM."""
+    engine = get_engine()
+    removed = engine.delete_document(doc_id, persist=True)
+    IndexedDocument.objects.filter(doc_id=doc_id).delete()
+    return removed
 
 
 def execute_and_log_query(

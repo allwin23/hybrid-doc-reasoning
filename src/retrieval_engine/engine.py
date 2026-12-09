@@ -92,6 +92,21 @@ class HybridRetrievalEngine:
         self.documents = {item["doc_id"]: DocumentRecord.model_validate(item) for item in raw}
         self.rebuild_indexes()
 
+    def delete_document(self, doc_id: str, persist: bool = True) -> bool:
+        """Remove a document, delete its rendered page PNGs, and rebuild indexes."""
+        doc = self.documents.pop(doc_id, None)
+        if doc is None:
+            return False
+        for page in doc.pages:
+            if page.image_path:
+                img_path = Path(page.image_path)
+                if img_path.exists():
+                    img_path.unlink()
+        self.rebuild_indexes()
+        if persist:
+            self.save()
+        return True
+
     def clear(self) -> None:
         self.documents.clear()
         self.rebuild_indexes()

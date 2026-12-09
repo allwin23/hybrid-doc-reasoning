@@ -87,6 +87,12 @@ def test_django_views_and_rest_api_end_to_end(client) -> None:
     img_resp = client.get("/pages/q3_operations_report_p2.png")
     assert img_resp.status_code == 200
 
+    # Delete uploaded document and verify cleanup
+    del_resp = client.delete("/api/documents/smoke_notes")
+    assert del_resp.status_code == 200
+    assert not IndexedDocument.objects.filter(doc_id="smoke_notes").exists()
+    assert client.delete("/api/documents/nonexistent_doc").status_code == 404
+
 
 @pytest.mark.django_db
 def test_django_api_validation_errors(client) -> None:
@@ -102,6 +108,13 @@ def test_django_api_validation_errors(client) -> None:
         content_type="application/json",
     ).status_code == 400
     assert client.post("/api/ingest", data=json.dumps({}), content_type="application/json").status_code == 400
+    assert client.get("/api/history?limit=abc").status_code == 400
+    assert client.get("/api/eval/summary?run=true&top_k=xyz").status_code == 400
+
+    bad_upload = SimpleUploadedFile("malware.exe", b"MZ", content_type="application/octet-stream")
+    assert client.post("/api/ingest/upload", {"file": bad_upload}).status_code == 400
+    empty_upload = SimpleUploadedFile("empty.md", b"", content_type="text/markdown")
+    assert client.post("/api/ingest/upload", {"file": empty_upload}).status_code == 400
 
 
 @pytest.mark.django_db
