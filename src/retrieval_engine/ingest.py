@@ -52,7 +52,12 @@ def ingest_file(path: str | Path, pages_dir: Path | None = None, collection: str
 
 
 def _ingest_structured_json(src: Path) -> DocumentRecord:
-    payload: dict[str, Any] = json.loads(src.read_text(encoding="utf-8"))
+    try:
+        payload: Any = json.loads(src.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON document `{src.name}`: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise ValueError(f"Structured JSON document `{src.name}` must be a JSON object.")
     doc_id = str(payload.get("doc_id") or src.stem)
     title = str(payload.get("title") or doc_id)
 
@@ -458,7 +463,12 @@ def _render_document_pages(doc: DocumentRecord, pages_dir: Path) -> None:
             y_cursor += 18
 
         for vr in regions_by_page.get(page.page_number, []):
-            x0, y0, x1, y1 = vr.bbox
+            raw_box = vr.bbox if len(vr.bbox) == 4 else [0.05, 0.15, 0.95, 0.45]
+            x0, y0, x1, y1 = [max(0.0, min(1.0, float(v))) for v in raw_box]
+            if x1 <= x0:
+                x0, x1 = min(x0, x1), min(1.0, max(x0, x1) + 0.05)
+            if y1 <= y0:
+                y0, y1 = min(y0, y1), min(1.0, max(y0, y1) + 0.05)
             box = [int(x0 * width), int(y0 * height), int(x1 * width), int(y1 * height)]
             color = region_colors.get(vr.region_type, (56, 189, 248))
             draw.rectangle(box, outline=color, width=3)
