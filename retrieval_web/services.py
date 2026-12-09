@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from django.conf import settings as django_settings
-from django.db import transaction
+from django.db import close_old_connections, transaction
 from django.utils import timezone
 
 from evals.runner import run_evaluation
@@ -204,6 +204,7 @@ def enqueue_async_ingest(paths: list[str | Path], collection: str = "default") -
     )
 
     def _worker() -> None:
+        close_old_connections()
         t0 = time.perf_counter()
         IngestionJob.objects.filter(job_id=job_id).update(status="running")
         try:
@@ -223,6 +224,8 @@ def enqueue_async_ingest(paths: list[str | Path], collection: str = "default") -
                 duration_ms=round((time.perf_counter() - t0) * 1000.0, 2),
                 finished_at=timezone.now(),
             )
+        finally:
+            close_old_connections()
 
     threading.Thread(target=_worker, daemon=True).start()
     return job
