@@ -39,7 +39,7 @@ class HybridRetrievalEngine:
         self.documents: dict[str, DocumentRecord] = {}
         self.tree_adapter = TreeRetrieverAdapter()
         self.graph_adapter = GraphRetrieverAdapter()
-        self.hippo_adapter = HippoRAGRetrieverAdapter()
+        self.hippo_adapter = HippoRAGRetrieverAdapter(damping=self.settings.hippo_damping)
         self.visual_adapter = VisualRetrieverAdapter(
             colpali_endpoint=self.settings.colpali_inference_endpoint,
             qdrant_endpoint=self.settings.qdrant_endpoint,
@@ -176,7 +176,7 @@ class HybridRetrievalEngine:
         if "baseline" in routing.active_strategies:
             fused = ranked_lists["baseline"][:top_k]
         else:
-            fused = fuse_evidence(ranked_lists, routing=routing, top_k=top_k)
+            fused = fuse_evidence(ranked_lists, routing=routing, top_k=top_k, rrf_k=self.settings.rrf_k)
         fusion_ms = (time.perf_counter() - tf) * 1000.0
 
         ts = time.perf_counter()
@@ -190,7 +190,7 @@ class HybridRetrievalEngine:
             for item in fused[:3]:
                 top_text_toks.update(tokenize(item.snippet))
             max_raw = max(item.raw_score for item in fused[:3])
-            if not (q_toks & top_text_toks) and max_raw < 0.12:
+            if not (q_toks & top_text_toks) and max_raw < self.settings.abstain_min_raw_score:
                 abstained = True
 
         if abstained:
@@ -284,7 +284,7 @@ class HybridRetrievalEngine:
     ]:
         t = TreeRetrieverAdapter()
         g = GraphRetrieverAdapter()
-        h = HippoRAGRetrieverAdapter()
+        h = HippoRAGRetrieverAdapter(damping=self.settings.hippo_damping)
         v = VisualRetrieverAdapter(
             colpali_endpoint=self.settings.colpali_inference_endpoint,
             qdrant_endpoint=self.settings.qdrant_endpoint,
